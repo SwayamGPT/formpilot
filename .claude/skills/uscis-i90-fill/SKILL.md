@@ -54,7 +54,8 @@ and explain that to the user. You never substitute your own judgement for its re
 
 ## 4. Workflow
 
-Run commands from the repository root. Either `python -m formpilot …` (with `PYTHONPATH=src`) or the wrapper
+Run commands from the repository root. Pass exact paths. Each step prints a `next:` line with the real path
+quoted for the user's shell; use that rather than relying on shell globbing, which PowerShell and cmd don't do. Either `python -m formpilot …` (with `PYTHONPATH=src`) or the wrapper
 `python .claude/skills/uscis-i90-fill/scripts/run.py …`.
 
 1. **Discover.** Find the intake workbook and any evidence directory. Confirm they are the files the user

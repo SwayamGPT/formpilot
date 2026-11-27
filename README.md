@@ -49,13 +49,15 @@ pip install -r requirements.lock && pip install --no-deps -e .
 python examples/make_examples.py
 ```
 
-The clean scenario, end to end:
+The clean scenario, end to end. Each command prints the exact `next:` command (with the real paths, quoted for
+your shell), so you can copy it from one step to the next:
 
 ```bash
 formpilot review examples/intake_exemplar.xlsx --evidence examples/evidence/exemplar
 ```
 
-Open `out/review-PKG-…/report.html` and review it, then record the approval:
+Open `out/review-PKG-…/report.html` and review it, then record the approval. Paste the `next:` line, putting
+your name in place of `<your name>`:
 
 ```bash
 formpilot approve out/review-PKG-*/review.json --by "Demo Reviewer"
@@ -68,6 +70,11 @@ formpilot fill out/approvals/APR-*.json
 ```bash
 formpilot verify-bundle out/PKG-*/
 ```
+
+The `*` patterns work in **every shell, including Windows PowerShell and cmd**, which pass wildcards through
+unexpanded: FormPilot expands them itself. If a pattern matches more than one file, for example after several
+review runs, FormPilot asks for the exact path (`AMBIGUOUS_PATH`) instead of guessing. Use the `next:` line, or
+remove old outputs with `formpilot clean --older-than 0`.
 
 Without installing, use `PYTHONPATH=src python -m formpilot …` or `python .claude/skills/uscis-i90-fill/scripts/run.py …`.
 

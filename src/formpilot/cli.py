@@ -15,8 +15,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import glob
 import json
 import logging
+import os
+import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -45,6 +49,41 @@ def _pii_gate(args: argparse.Namespace) -> None:
     if getattr(args, "show_pii", False) and not getattr(args, "i_acknowledge_pii_exposure", False):
         raise FormPilotError("PII_ACK_REQUIRED", "--show-pii also requires --i-acknowledge-pii-exposure; the report "
                              "will contain unredacted identifiers")
+
+
+#: Arguments that name an existing input. Patterns are expanded here because Windows PowerShell and cmd pass
+#: wildcards to programs literally (bash/zsh expand them before FormPilot runs).
+PATH_ARGS = {"intake": "intake workbook", "evidence": "evidence directory", "review": "review.json",
+             "approval": "approval file", "bundle": "output bundle", "pdf": "PDF"}
+_WILDCARDS = set("*?[")
+
+
+def _resolve_path(arg: Path, what: str) -> Path:
+    text = str(arg)
+    if _WILDCARDS & set(text):
+        matches = sorted(glob.glob(text))
+        if not matches:
+            raise FormPilotError("INPUT_NOT_FOUND", f"no {what} matches {text!r}")
+        if len(matches) > 1:
+            shown = ", ".join(matches[:5]) + (" ..." if len(matches) > 5 else "")
+            raise FormPilotError("AMBIGUOUS_PATH", f"{len(matches)} files match {text!r} ({shown}); give the exact "
+                                 f"{what} path")
+        return Path(matches[0])
+    if not arg.exists():
+        raise FormPilotError("INPUT_NOT_FOUND", f"{what} not found: {text}")
+    return arg
+
+
+def _shell_line(parts: list[str]) -> str:
+    """A command line the user can paste into their own shell (PowerShell/cmd on Windows, POSIX elsewhere)."""
+    shown = []
+    for part in parts:
+        try:
+            rel = os.path.relpath(part)
+            shown.append(rel if not rel.startswith("..") and os.path.exists(part) else part)
+        except ValueError:  # different drive on Windows
+            shown.append(part)
+    return subprocess.list2cmdline(shown) if os.name == "nt" else shlex.join(shown)
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -78,8 +117,15 @@ def cmd_review(args: argparse.Namespace) -> int:
     print(f"review bundle: {path}")
     print(f"  report:  {path / 'report.html'}")
     print(f"  package: {path / 'review.json'}")
-    if pkg.body.gate.state.value == "BLOCKED":
+    state = pkg.body.gate.state.value
+    if state == "BLOCKED":
         print("approval is not possible until the errors are corrected (see validation_summary.json)")
+        return 0
+    cmd = ["formpilot", "approve", str(path / "review.json"), "--by", "<your name>"]
+    if state == "REVIEW_REQUIRED":
+        cmd.append("--ack-warnings")
+        print("review the warnings in report.html first; approving needs --ack-warnings")
+    print(f"next: {_shell_line(cmd)}")
     return 0
 
 
@@ -88,6 +134,7 @@ def cmd_approve(args: argparse.Namespace) -> int:
 
     out = approve(args.review, args.by, ack_warnings=args.ack_warnings, force=args.force)
     print(f"approval written: {out}")
+    print(f"next: {_shell_line(['formpilot', 'fill', str(out)])}")
     return 0
 
 
@@ -227,6 +274,10 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     _setup_logging(args.verbose)
     try:
+        for name, what in PATH_ARGS.items():
+            value = getattr(args, name, None)
+            if value is not None:
+                setattr(args, name, _resolve_path(value, what))
         rc: int = args.func(args)
         return rc
     except FormPilotError as exc:
@@ -235,6 +286,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  component: {exc.details['component']}", file=sys.stderr)
         for r in list(exc.details.get("reasons", []) or [])[:10]:  # type: ignore[call-overload]
             print(f"  - {scrub(str(r))}", file=sys.stderr)
+        return 2
+    except OSError as exc:  # unreadable/invalid paths: a one-line message, never a traceback
+        print(f"INPUT_ERROR: {scrub(str(exc))}", file=sys.stderr)
         return 2
 
 
