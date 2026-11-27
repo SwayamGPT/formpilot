@@ -14,7 +14,8 @@ Agent Skill that orchestrates a deterministic Python package.
 > **Form editions.** The default is the **official USCIS Form I-90, edition 01/20/25** (`forms/i-90.pdf`,
 > committed unmodified with its Instructions and pinned by SHA-256). A synthetic I-90-shaped fixture
 > (`forms/fixture/`, stamped "NOT AN OFFICIAL USCIS FORM") is kept for fast deterministic tests; select it with
-> `--edition fixture-2026-11`. Compatibility findings for both: [`docs/PDF_COMPATIBILITY.md`](docs/PDF_COMPATIBILITY.md).
+> `--edition fixture-2026-11`. The filled official PDF has been checked in PDFium, Poppler, PDF.js and Adobe Acrobat
+> Reader. Compatibility findings for both editions: [`docs/PDF_COMPATIBILITY.md`](docs/PDF_COMPATIBILITY.md).
 
 ## What it demonstrates
 
@@ -144,5 +145,4 @@ CI (`.github/workflows/tests.yml`) runs all of the above on Python 3.12 and 3.13
 ## Not in scope (yet)
 
 OCR or any real document extraction (evidence is manually seeded metadata), other input formats, other
-forms, authenticated reviewers or server-held signing keys. The architecture leaves a seam for each. Also not
-yet done: checking the generated official PDF in Adobe Acrobat, which renders XFA; see docs/PDF_COMPATIBILITY.md.
+forms, authenticated reviewers or server-held signing keys. The architecture leaves a seam for each.

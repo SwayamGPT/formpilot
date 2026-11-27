@@ -100,19 +100,19 @@ Fewer than two working renderers is itself a verification failure.
 | PDFium (Chromium's engine) | automated, level 3 on every fill | values visible; 0 px changed outside fields on all 7 pages |
 | Poppler | automated, level 3 on every fill | same |
 | PDF.js 4.10.38 (Firefox's engine), `enableXfa: true` | manual check on `PKG-d67053db8dab` | classifies the form as *not pure XFA* and renders the AcroForm layer: 6/6 probe values present in the output (0/6 in the blank) |
-| Adobe Acrobat / Reader | **not run**: unavailable in the build environment | unknown, see below |
+| Adobe Acrobat Reader | manual check by the repository owner on `PKG-d67053db8dab` (Acrobat cannot run in the build environment) | **filled values shown correctly** |
 
 Ordering note: the Phase 0 spike ran on the synthetic fixture before any package code was written. The official
 PDF only became available later (committed by the owner), and its spike ran before the official mapping was
 written. That spike found the encryption, comb, choice and read-only behaviours listed above.
 
-## Still open
+## Notes
 
-* **Adobe Acrobat.** Acrobat is XFA-aware, and because the official form's permissions forbid modification the
-  XFA packet stays in the output. Whether Acrobat shows the AcroForm values or the unfilled XFA datasets has
-  **not** been checked: Acrobat cannot run in the build environment. Open one generated PDF in Adobe Acrobat
-  Reader before relying on Acrobat for review. If it shows blanks, the options are to populate the XFA datasets
-  as well, or to provide a flattened review copy.
+* **Adobe Acrobat (resolved).** Acrobat is XFA-aware, and because the official form's permissions forbid
+  modification, the XFA packet stays in the output. The open question was whether Acrobat would show the filled
+  AcroForm values or the unfilled XFA datasets. The repository owner opened `PKG-d67053db8dab/I-90-filled.pdf`
+  in Adobe Acrobat Reader and the filled values display correctly. Re-check this for any new edition: a
+  different XFA design could behave differently.
 * The output's `/P` is written as the unsigned 32-bit form of the original value; the permission bits are
   identical.
 
