@@ -50,7 +50,8 @@ def review(intake: Path, evidence: Path | None, out_root: Path, *, root: Path | 
     name = f"review-{pkg.package_id}{'-pii' if show_pii else ''}"
     existing = out_root / name
     if existing.exists():
-        meta = json.loads((existing / "BUNDLE.json").read_text()) if (existing / "BUNDLE.json").is_file() else {}
+        manifest = existing / "BUNDLE.json"
+        meta = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
         if meta.get("package_sha256") == pkg.package_sha256:
             return existing, pkg
         raise FormPilotError("BUNDLE_EXISTS", f"{existing} exists with different content")
@@ -72,7 +73,7 @@ def review(intake: Path, evidence: Path | None, out_root: Path, *, root: Path | 
 
 
 def approve(review_json: Path, approved_by: str, *, ack_warnings: bool = False, force: bool = False) -> Path:
-    data = json.loads(review_json.read_text())
+    data = json.loads(review_json.read_text(encoding="utf-8"))
     pkg = ReviewPackage.model_validate(data)
     # The review file itself must be the untampered package it claims to be.
     if sha256_json(pkg.body) != pkg.package_sha256:
@@ -85,7 +86,7 @@ def approve(review_json: Path, approved_by: str, *, ack_warnings: bool = False, 
     out = bundle_dir.parent / "approvals" / f"{m.approval_id}.json"
     out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w") as fh:
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(m.model_dump_json(indent=2) + "\n")
     return out
 
@@ -103,7 +104,7 @@ def fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer] 
 
 def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer] | None, show_pii: bool,
           now: dt.datetime | None) -> tuple[Path, dict[str, Any]]:
-    m = ApprovalManifest.model_validate_json(approval_path.read_text())
+    m = ApprovalManifest.model_validate_json(approval_path.read_text(encoding="utf-8"))
     check_approval_file(m, now=now)
     root = Path(m.locator.root)
     if not (root / "forms" / "manifest.yaml").is_file():

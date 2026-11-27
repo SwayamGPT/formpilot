@@ -94,7 +94,7 @@ def write_failure(out_root: Path, code: str, message: str, details: dict[str, An
         payload = {"status": "FAILED", "code": code, "message": message, "details": details or {}, "at": _now(),
                    "note": "No deliverable was produced. Nothing in this directory may be filed."}
         fd = os.open(staging / "failure.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, FILE_MODE)
-        with os.fdopen(fd, "w") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2, default=str)
         os.rename(staging, out_root / name)
     finally:
@@ -107,7 +107,7 @@ def verify_bundle(path: Path) -> list[str]:
     m = path / "BUNDLE.json"
     if not m.is_file():
         return ["BUNDLE.json missing: not a completed bundle"]
-    data = json.loads(m.read_text())
+    data = json.loads(m.read_text(encoding="utf-8"))
     problems = [] if data.get("status") == "complete" else [f"status is {data.get('status')!r}"]
     listed = set()
     for f in data.get("files", []):

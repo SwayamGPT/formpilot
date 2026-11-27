@@ -41,9 +41,9 @@ def write_or_check(root: Path, *, check: bool) -> list[str]:
     stale = []
     for path, text in expected_files(root).items():
         if check:
-            if not path.is_file() or path.read_text() != text:
+            if not path.is_file() or path.read_text(encoding="utf-8") != text:
                 stale.append(str(path.relative_to(root)))
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
     return stale

@@ -118,7 +118,7 @@ PR_CARD_FIELDS = [
 
 
 def _schema() -> dict[str, Any]:
-    with (ROOT / "schemas" / "intake.schema.yaml").open() as fh:
+    with (ROOT / "schemas" / "intake.schema.yaml").open(encoding="utf-8") as fh:
         data: dict[str, Any] = yaml.safe_load(fh)
     return data
 
@@ -192,7 +192,7 @@ def write_evidence(directory: Path, doc_id: str, doc_type: str, filename: str, d
     out = directory / f"{doc_id.lower()}_{doc_type}.yaml"
     header = ("# FICTIONAL evidence metadata. Values were manually seeded to simulate what an extraction\n"
               "# step would produce; no real document was read. See docs/PROVENANCE_MODEL.md.\n")
-    out.write_text(header + yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+    out.write_text(header + yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return out
 
 

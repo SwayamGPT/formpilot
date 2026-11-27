@@ -166,7 +166,7 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     inv = inspect_pdf(args.pdf)
     data = inv.to_json()
     if args.json:
-        args.json.write_text(json.dumps(data, indent=2))
+        args.json.write_text(json.dumps(data, indent=2), encoding="utf-8")
         print(f"wrote {args.json}")
     print(f"{args.pdf}: {inv.page_count} pages, {len(inv.fields)} fields, classification={inv.classification}")
     types: dict[str, int] = {}
