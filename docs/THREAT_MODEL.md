@@ -29,7 +29,7 @@ what a reviewer approved; the integrity of the generated form.
 | Forged review package | `approve` recomputes the body hash and verifies the review bundle's `BUNDLE.json` | `test_edited_review_json_cannot_be_approved` |
 | Partial / misleading outputs | atomic staging + rename; failures leave only `failure.json` with no PDF | `test_verification_failure_publishes_nothing` |
 | Tampering with a delivered bundle | `BUNDLE.json` hashes every file; `verify-bundle` | `test_bundles_are_immutable_and_tamper_evident` |
-| Stripping the government form's own protections | an encrypted original is re-encrypted with the same permission flags; XFA is kept when modification is not permitted; filling is refused if the form forbids it | `test_official_end_to_end_fill_and_verification` |
+| Stripping or breaking the government form's own protections | encrypted or usage-rights-signed originals are saved incrementally: original bytes, Adobe signature, encryption, permissions, PDF version and XFA stay untouched, and every fill verifies this; filling is refused if the form forbids it | `test_official_end_to_end_fill_and_verification`, `test_full_rewrite_would_break_the_usage_rights_signature` |
 | Silent mapping/form drift | mapping pinned to the form's sha256; manifest pins the form; coverage flags unmapped fields | `test_mapping_coverage.py` |
 | Agent overreach (Claude approves or forces) | approval and force are separate CLI acts with environment gates; SKILL.md forbids them without explicit user instruction; the gate is in Python, not in the prompt | `SKILL.md` constraints |
 

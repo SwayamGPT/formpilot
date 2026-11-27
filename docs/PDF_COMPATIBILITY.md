@@ -32,13 +32,25 @@ Re-run with `python spike/pdf_spike.py <form.pdf> <workdir> [--strip-xfa] --json
 ### Things the official form has that the fixture did not
 
 * **Encryption with restricted permissions.** The file opens without a password, but an owner password sets
-  `/P -1036`: printing and **filling form fields are allowed**, **modifying the document is not**. pypdf would
-  otherwise write an *unencrypted* copy, silently dropping those restrictions. FormPilot therefore:
-  * refuses to fill a file whose permissions forbid filling (`FILL_NOT_PERMITTED`);
-  * **keeps the `/XFA` packet** when modification is not permitted, because removing it is a structural change.
-    The decision is recorded in `verification.json → fill.decisions`;
-  * **re-encrypts the output (AES-128) with the original permission flags**, an empty user password and a fresh
-    random owner password that is never stored.
+  `/P -1036`: printing and **filling form fields are allowed**, **modifying the document is not**. FormPilot
+  refuses to fill a file whose permissions forbid filling (`FILL_NOT_PERMITTED`).
+* **An Adobe usage-rights signature (`/Perms /UR3`).** This "Reader extensions" signature covers the file's exact
+  bytes. **Any full rewrite breaks it**, and pypdf's default save also downgrades the header from PDF 1.7 to 1.3.
+  The first official-edition output was a full rewrite, re-encrypted with the original flags. In **Adobe
+  Acrobat Reader its filled values appeared in grey ink instead of black** (reported by the repository owner),
+  even though PDFium, Poppler and PDF.js drew them black from the same `0 g` appearance streams.
+* **Fix: an Acrobat-style incremental save.** For encrypted or usage-rights-signed originals, FormPilot keeps
+  every original byte and appends only the changed objects, plus a new cross-reference stream with `/Root`,
+  `/Info`, `/Encrypt`, `/ID` and `/Prev`. This is how Acrobat itself saves a filled form. The signature still
+  covers exactly the original revision, and the PDF version, encryption dictionary, permissions and XFA packet
+  are unchanged. Two candidates were compared in Acrobat Reader: B (AcroForm values only) and C (also writing
+  the values into the XFA data). **Both showed black ink**, and B was adopted: it is the smaller change, and
+  six fields use `bind match="none"`, so C's XFA data could only be partial.
+* **pypdf limitation behind the custom writer.** pypdf 6.x's own `incremental=True` mode writes the appended
+  objects **unencrypted** (its encryption step is commented out as "not operational") and omits `/Encrypt` from
+  the new section. Every field name then decrypts to garbage. `pdf_utils._write_incremental` encrypts each
+  appended object with the document's existing key instead. Tests: `test_incremental_save_keeps_strings_decryptable`,
+  `test_full_rewrite_would_break_the_usage_rights_signature`.
 * **Read-only fields unlocked by XFA scripts.** Prior-name fields, unit numbers, the Section A/B reason boxes,
   the interpreter language and the Part 8 header copies are locked in the AcroForm layer. In Adobe's XFA
   rendering, scripts unlock them when the triggering box is ticked. The mapping fills such a field only when it
@@ -75,9 +87,11 @@ Measured on both forms and pinned by tests in `tests/test_pdf_mapping.py`:
 * **Fill with pypdf** `update_page_form_field_values(auto_regenerate=False)`. This writes `/V` and an appearance
   stream for every text/choice widget, and `/V` + `/AS` for buttons.
 * **`/NeedAppearances` false**, so viewers display the appearances we verified.
-* **XFA:** removed from the output copy only when the document's permissions allow modification (the fixture);
-  kept otherwise (the official form).
-* **Encryption:** preserved with the original permission flags.
+* **Save mode:** encrypted or usage-rights-signed originals (the official form) get an incremental save with
+  the original bytes, signature, encryption, permissions, PDF version and XFA untouched. Each fill verifies
+  this (`_fill_integrity`: original bytes are a prefix of the output, version unchanged, the signature's
+  `/ByteRange` ends exactly at the original length). Other files (the fixture) are rewritten, keeping their PDF
+  version, with `/XFA` removed.
 * **Not filled by design:** signatures and signature dates (human-required), preparer/interpreter statements,
   accommodation details, Part 8 narrative, computed 2D barcodes, foreign-address fields, and the commuter and
   automatic-conversion reasons. Each is classified with a reason in the coverage report.
@@ -100,7 +114,7 @@ Fewer than two working renderers is itself a verification failure.
 | PDFium (Chromium's engine) | automated, level 3 on every fill | values visible; 0 px changed outside fields on all 7 pages |
 | Poppler | automated, level 3 on every fill | same |
 | PDF.js 4.10.38 (Firefox's engine), `enableXfa: true` | manual check on `PKG-d67053db8dab` | classifies the form as *not pure XFA* and renders the AcroForm layer: 6/6 probe values present in the output (0/6 in the blank) |
-| Adobe Acrobat Reader | manual check by the repository owner on `PKG-d67053db8dab` (Acrobat cannot run in the build environment) | **filled values shown correctly** |
+| Adobe Acrobat Reader | manual checks by the repository owner (Acrobat cannot run in the build environment) | full-rewrite output (`PKG-d67053db8dab`): values present but **grey**; incremental-save candidates B and C: **black** (B adopted) |
 
 Ordering note: the Phase 0 spike ran on the synthetic fixture before any package code was written. The official
 PDF only became available later (committed by the owner), and its spike ran before the official mapping was
@@ -108,13 +122,9 @@ written. That spike found the encryption, comb, choice and read-only behaviours 
 
 ## Notes
 
-* **Adobe Acrobat (resolved).** Acrobat is XFA-aware, and because the official form's permissions forbid
-  modification, the XFA packet stays in the output. The open question was whether Acrobat would show the filled
-  AcroForm values or the unfilled XFA datasets. The repository owner opened `PKG-d67053db8dab/I-90-filled.pdf`
-  in Adobe Acrobat Reader and the filled values display correctly. Re-check this for any new edition: a
-  different XFA design could behave differently.
-* The output's `/P` is written as the unsigned 32-bit form of the original value; the permission bits are
-  identical.
+* **Adobe Acrobat.** Acrobat honours the usage-rights signature and the XFA packet, so it is the most sensitive
+  viewer. With the incremental save, the filled values display in black. Re-check in Acrobat for any new
+  edition, because a different XFA design or signature could behave differently.
 
 ## Adding a new edition (checklist)
 

@@ -24,7 +24,8 @@ and explain that to the user. You never substitute your own judgement for its re
   `fixture-2026-11` is a synthetic test form; if a run used it (`--edition fixture-2026-11`), say so.
 - Each edition has its own mapping in `mapping/`, bound by SHA-256. Field documentation:
   `references/field_mapping_<edition>.md`. Rules and their Instructions page citations: `references/validation_rules.md`.
-- The generated PDF keeps the official form's permissions and XFA packet. Its filled values have been checked
+- The generated PDF is an incremental save of the official form: its Adobe usage-rights signature, permissions,
+  PDF version and XFA packet are untouched (a full rewrite made Acrobat show grey ink). Its filled values have been checked
   in PDFium, Poppler, PDF.js and Adobe Acrobat Reader (docs/PDF_COMPATIBILITY.md).
 
 ## 2. Required inputs

@@ -29,8 +29,9 @@ forms:
           reassembled) and PDFium + Poppler renders with 0 changed pixels outside fields on all 7 pages.
         notes: >-
           "Select one" items are groups of separate checkbox fields; many fields are read-only in the AcroForm
-          layer and unlocked by XFA scripts (see read_only_ok in the mapping). Output keeps the XFA packet (permissions
-          forbid modification); verified in Adobe Acrobat Reader by the repository owner, plus PDFium, Poppler and PDF.js.
+          layer and unlocked by XFA scripts (see read_only_ok in the mapping). Encrypted and carries an Adobe
+          usage-rights signature, so outputs use an incremental save (original bytes, signature, permissions, PDF 1.7
+          and XFA untouched); verified black in Adobe Acrobat Reader by the repository owner, plus PDFium, Poppler and PDF.js.
       - edition_id: fixture-2026-11
         official: false
         file: forms/fixture/i-90-fixture.pdf

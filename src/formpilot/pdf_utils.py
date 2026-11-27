@@ -13,14 +13,14 @@ Fill strategy:
 
 from __future__ import annotations
 
-import secrets
+import io
+import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.constants import UserAccessPermissions
-from pypdf.generic import BooleanObject, DictionaryObject, NameObject
+from pypdf.generic import ArrayObject, BooleanObject, DictionaryObject, NameObject, NumberObject, StreamObject
 
 from formpilot.errors import FormPilotError
 from formpilot.models import FieldRecord
@@ -194,40 +194,30 @@ def resolve_checkbox_exports(values: dict[str, str], inv: Inventory,
 
 
 # PDF permission bits (ISO 32000-1, Table 22; 1-based bit positions)
-PERM_MODIFY = 1 << 3  # bit 4: modify contents
 PERM_ANNOTATE = 1 << 5  # bit 6: add/modify annotations and fill fields
 PERM_FILL_FORMS = 1 << 8  # bit 9: fill in existing form fields
 
 
 @dataclass(frozen=True)
 class FillInfo:
+    mode: str  # "incremental" (original bytes kept, Acrobat-style save) or "rewrite"
     encrypted: bool
     permissions: int | None  # signed /P value of the original, if encrypted
+    usage_rights_signed: bool  # original carries an Adobe usage-rights signature (/Perms /UR3)
+    original_revision_preserved: bool
+    pdf_header: str
     xfa_present: bool
     xfa_stripped: bool
     decisions: list[str]
 
     def to_json(self) -> dict[str, Any]:
-        return {"encrypted": self.encrypted, "permissions": self.permissions, "xfa_present": self.xfa_present,
-                "xfa_stripped": self.xfa_stripped, "decisions": self.decisions}
+        return {"mode": self.mode, "encrypted": self.encrypted, "permissions": self.permissions,
+                "usage_rights_signed": self.usage_rights_signed,
+                "original_revision_preserved": self.original_revision_preserved, "pdf_header": self.pdf_header,
+                "xfa_present": self.xfa_present, "xfa_stripped": self.xfa_stripped, "decisions": self.decisions}
 
 
-def fill_pdf(blank: Path, out: Path, values: dict[str, str], *, strip_xfa: bool) -> FillInfo:
-    """Fill a copy of ``blank``. Respects the original's permissions: filling must be permitted; a document
-    that forbids modification keeps its XFA packet; an encrypted original produces an output encrypted with
-    the same permission flags (empty user password, fresh random owner password that is not stored)."""
-    if out.resolve() == blank.resolve():
-        raise FormPilotError("REFUSED", "refusing to overwrite the original blank form")
-    reader = PdfReader(blank)
-    decisions: list[str] = []
-    perms: int | None = None
-    if reader.is_encrypted:
-        enc = cast(DictionaryObject, reader.trailer["/Encrypt"].get_object())
-        perms = int(cast(int, enc["/P"]))
-        if not perms & (PERM_FILL_FORMS | PERM_ANNOTATE):
-            raise FormPilotError("FILL_NOT_PERMITTED", "the form's permissions do not allow filling form fields")
-        decisions.append(f"original is encrypted (/P {perms}); form filling is permitted")
-    writer = PdfWriter(clone_from=reader)
+def _apply_values(writer: PdfWriter, values: dict[str, str]) -> None:
     remaining = set(values)
     for page in writer.pages:
         names_on_page = set()
@@ -243,26 +233,117 @@ def fill_pdf(blank: Path, out: Path, values: dict[str, str], *, strip_xfa: bool)
             remaining -= set(page_values)
     if remaining:
         raise FormPilotError("FIELD_NOT_IN_PDF", f"fields not found on any page: {sorted(remaining)}")
+
+
+def _write_incremental(reader: PdfReader, writer: PdfWriter, original: bytes) -> bytes:
+    """Append changed objects after the untouched original bytes, like Acrobat's own save.
+
+    pypdf (6.x) cannot do this for encrypted files: its incremental writer leaves the encryption step disabled
+    and omits /Encrypt from the new cross-reference section. Here every appended object is encrypted with the
+    document's existing key, and the new xref stream carries /Root, /Info, /Encrypt, /ID and /Prev.
+    """
+    enc = reader._encryption if reader.is_encrypted else None
+    buf = io.BytesIO()
+    buf.write(original if original.endswith(b"\n") else original + b"\n")
+    positions: dict[int, int] = {}
+    original_hashes = writer._original_hash
+    for i, obj in enumerate(writer._objects):
+        if obj is None or (i < len(original_hashes) and obj.hash_bin() == original_hashes[i]):
+            continue
+        idnum = i + 1
+        gen = 0
+        positions[idnum] = buf.tell()
+        buf.write(f"{idnum} {gen} obj\n".encode())
+        (enc.encrypt_object(obj, idnum, gen) if enc is not None else obj).write_to_stream(buf)
+        buf.write(b"\nendobj\n")
+    if not positions:
+        raise FormPilotError("FILL_FAILED", "nothing was changed in the form")
+    xref_id = len(writer._objects) + 1
+    xref_pos = buf.tell()
+    positions[xref_id] = xref_pos
+    ids = sorted(positions)
+    index: list[int] = []
+    start = prev = ids[0]
+    for idn in ids[1:]:
+        if idn != prev + 1:
+            index += [start, prev - start + 1]
+            start = idn
+        prev = idn
+    index += [start, prev - start + 1]
+    t = reader.trailer
+    entries: dict[Any, Any] = {
+        NameObject("/Type"): NameObject("/XRef"), NameObject("/Size"): NumberObject(xref_id + 1),
+        NameObject("/Root"): t.raw_get("/Root"), NameObject("/Prev"): NumberObject(reader._startxref),
+        NameObject("/Index"): ArrayObject([NumberObject(x) for x in index]),
+        NameObject("/W"): ArrayObject([NumberObject(1), NumberObject(4), NumberObject(1)]),
+        NameObject("/Filter"): NameObject("/FlateDecode"), "__streamdata__": b"",
+    }
+    for key in ("/Info", "/Encrypt", "/ID"):
+        if key in t:
+            entries[NameObject(key)] = t.raw_get(key)
+    xref = StreamObject.initialize_from_dictionary(entries)  # xref streams are never encrypted
+    xref.set_data(b"".join(struct.pack(">BIB", 1, positions[i], 0) for i in ids))
+    buf.write(f"{xref_id} 0 obj\n".encode())
+    xref.write_to_stream(buf)
+    buf.write(f"\nendobj\nstartxref\n{xref_pos}\n%%EOF\n".encode())
+    return buf.getvalue()
+
+
+def fill_pdf(blank: Path, out: Path, values: dict[str, str], *, strip_xfa: bool) -> FillInfo:
+    """Fill a copy of ``blank`` without weakening it.
+
+    * Filling must be permitted by the original's permissions.
+    * An encrypted original, or one carrying an Adobe usage-rights signature (/Perms /UR3), is saved
+      **incrementally**: its bytes are kept verbatim and the filled objects are appended (encrypted with the
+      document's own key). The signature stays valid, the PDF version and permissions are unchanged and the XFA
+      packet is untouched. A full rewrite would break the signature; Adobe Acrobat then shows the filled values
+      in grey (reported by the repository owner, fixed by this mode).
+    * Other files are rewritten (keeping their PDF version) and may have /XFA removed so XFA-aware viewers show
+      the AcroForm values.
+    """
+    if out.resolve() == blank.resolve():
+        raise FormPilotError("REFUSED", "refusing to overwrite the original blank form")
+    original = blank.read_bytes()
+    reader = PdfReader(blank)
+    decisions: list[str] = []
+    perms: int | None = None
+    if reader.is_encrypted:
+        enc = cast(DictionaryObject, reader.trailer["/Encrypt"].get_object())
+        perms = int(cast(int, enc["/P"]))
+        if not perms & (PERM_FILL_FORMS | PERM_ANNOTATE):
+            raise FormPilotError("FILL_NOT_PERMITTED", "the form's permissions do not allow filling form fields")
+        decisions.append(f"original is encrypted (/P {perms}); form filling is permitted")
+    root = cast(DictionaryObject, reader.trailer["/Root"])
+    signed = "/Perms" in root and "/UR3" in cast(DictionaryObject, root["/Perms"])
+    if signed:
+        decisions.append("original carries an Adobe usage-rights signature (/Perms /UR3)")
+    xfa_present = "/XFA" in cast(DictionaryObject, root["/AcroForm"])
+
+    if perms is not None or signed:
+        writer = PdfWriter(reader, incremental=True)
+        _apply_values(writer, values)
+        data = _write_incremental(reader, writer, original)
+        decisions.append("incremental save: original bytes kept verbatim, filled objects appended (encrypted with "
+                         "the document's key where applicable); signature, permissions, PDF version and XFA unchanged")
+        with out.open("wb") as fh:
+            fh.write(data)
+        return FillInfo(mode="incremental", encrypted=perms is not None, permissions=perms, usage_rights_signed=signed,
+                        original_revision_preserved=data.startswith(original), pdf_header=reader.pdf_header,
+                        xfa_present=xfa_present, xfa_stripped=False, decisions=decisions)
+
+    writer = PdfWriter(clone_from=reader)
+    writer.pdf_header = reader.pdf_header  # pypdf would otherwise write %PDF-1.3
+    _apply_values(writer, values)
     acro = cast(DictionaryObject, writer._root_object["/AcroForm"].get_object())
     acro[NameObject("/NeedAppearances")] = BooleanObject(False)
-    xfa_present = "/XFA" in acro
     stripped = False
     if xfa_present and strip_xfa:
-        if perms is not None and not perms & PERM_MODIFY:
-            decisions.append("XFA packet kept: the original's permissions do not allow modifying the document, and "
-                             "removing /XFA is a structural change (XFA-aware viewers may show the unfilled XFA data)")
-        else:
-            del acro[NameObject("/XFA")]
-            stripped = True
-            decisions.append("XFA packet removed from the output copy so XFA-aware viewers show the AcroForm values")
-    if perms is not None:
-        writer.encrypt(user_password="", owner_password=secrets.token_hex(16),
-                       permissions_flag=UserAccessPermissions(perms & 0xFFFFFFFF), algorithm="AES-128")
-        decisions.append("output re-encrypted (AES-128) with the original permission flags; owner password not stored")
-    else:
-        writer.add_metadata({"/Subject": "Generated by FormPilot from an approved review package (fictional demo "
-                                         "data)"})
+        del acro[NameObject("/XFA")]
+        stripped = True
+        decisions.append("XFA packet removed from the output copy so XFA-aware viewers show the AcroForm values")
+    writer.add_metadata({"/Subject": "Generated by FormPilot from an approved review package (fictional demo data)"})
     with out.open("wb") as fh:
         writer.write(fh)
-    return FillInfo(encrypted=perms is not None, permissions=perms, xfa_present=xfa_present, xfa_stripped=stripped,
-                    decisions=decisions)
+    return FillInfo(mode="rewrite", encrypted=False, permissions=None, usage_rights_signed=False,
+                    original_revision_preserved=False, pdf_header=reader.pdf_header, xfa_present=xfa_present,
+                    xfa_stripped=stripped, decisions=decisions)

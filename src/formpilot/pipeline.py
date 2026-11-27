@@ -6,7 +6,10 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+from pypdf import PdfReader
+from pypdf.generic import DictionaryObject
 
 from formpilot import DISCLAIMER
 from formpilot.approval import check_approval_file, create_approval, verify_against
@@ -16,7 +19,7 @@ from formpilot.environment import compare, fingerprint
 from formpilot.errors import FormPilotError
 from formpilot.integrity import sha256_file, sha256_json
 from formpilot.models import ApprovalManifest, ProvenanceState, ReviewPackage, Severity
-from formpilot.pdf_utils import fill_pdf, pdf_values, resolve_checkbox_exports
+from formpilot.pdf_utils import FillInfo, fill_pdf, pdf_values, resolve_checkbox_exports
 from formpilot.publish import Bundle, verify_bundle, write_failure
 from formpilot.render import Renderer, available_renderers, render_pdfium, to_png
 from formpilot.report import render_report
@@ -127,6 +130,9 @@ def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer]
         fill_info = fill_pdf(r.form_path, pdf_path, values, strip_xfa=r.inventory.has_xfa)
         report = verify(r.form_path, pdf_path, values, records, r.inventory, renderers)
         report["fill"] = fill_info.to_json()
+        for problem in _fill_integrity(fill_info, r.form_path, pdf_path):
+            report["ok"] = False
+            report.setdefault("integrity_failures", []).append(problem)
         renders = report.pop("_renders")
         if sha256_file(r.form_path) != blank_sha_before:
             report["ok"] = False
@@ -177,6 +183,26 @@ def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer]
                          "approval_id": m.approval_id, "verification_ok": True,
                          "reproducibility_warnings": len(repro), "contains_unredacted_pii": show_pii})
     return path, audit
+
+
+def _fill_integrity(info: FillInfo, blank: Path, filled: Path) -> list[str]:
+    """For incremental saves, prove the original revision (and any usage-rights signature over it) is intact."""
+    if info.mode != "incremental":
+        return []
+    problems = []
+    original = blank.read_bytes()
+    if not filled.read_bytes().startswith(original):
+        problems.append("incremental save did not preserve the original bytes")
+    reader = PdfReader(filled)
+    if reader.pdf_header != info.pdf_header:
+        problems.append(f"PDF version changed: {info.pdf_header} -> {reader.pdf_header}")
+    if info.usage_rights_signed:
+        root = cast(DictionaryObject, reader.trailer["/Root"].get_object())
+        sig = cast(DictionaryObject, cast(DictionaryObject, root["/Perms"].get_object())["/UR3"].get_object())
+        a, b, c, d = (int(cast(int, x)) for x in cast(list[Any], sig["/ByteRange"]))
+        if a != 0 or c + d != len(original):
+            problems.append("usage-rights signature no longer covers the original revision")
+    return problems
 
 
 def _failure_digest(report: dict[str, Any]) -> dict[str, Any]:

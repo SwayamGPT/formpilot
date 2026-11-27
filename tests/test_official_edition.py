@@ -86,12 +86,21 @@ def test_official_end_to_end_fill_and_verification(root: Path, examples: Path, o
     assert v["ok"] and set(v["level3_visual"]) == {"pdfium", "poppler"}
     for renderer in v["level3_visual"].values():
         assert all(pg["changed_px_outside_fields"] == 0 for pg in renderer["pages"])
-    # permissions respected: still encrypted with the same flags, XFA kept because modification is not permitted
-    assert v["fill"]["encrypted"] and not v["fill"]["xfa_stripped"]
+    # Acrobat-style incremental save: original bytes, Adobe usage-rights signature, permissions, PDF version and
+    # XFA all untouched. (A full rewrite broke the signature and Acrobat showed the values in grey.)
+    fill_info = v["fill"]
+    assert fill_info["mode"] == "incremental" and fill_info["usage_rights_signed"]
+    assert fill_info["original_revision_preserved"] and not fill_info["xfa_stripped"]
+    assert "integrity_failures" not in v
+    original = (root / "forms/i-90.pdf").read_bytes()
+    assert (bundle / "I-90-filled.pdf").read_bytes().startswith(original)
     out_pdf = PdfReader(bundle / "I-90-filled.pdf")
-    assert out_pdf.is_encrypted
+    assert out_pdf.pdf_header == "%PDF-1.7" and out_pdf.is_encrypted
+    sig = out_pdf.trailer["/Root"]["/Perms"]["/UR3"].get_object()
+    br = [int(x) for x in sig["/ByteRange"]]
+    assert br[0] == 0 and br[2] + br[3] == len(original)  # signature still covers exactly the original revision
     original_p = int(PdfReader(root / "forms/i-90.pdf").trailer["/Encrypt"].get_object()["/P"])
-    assert int(out_pdf.trailer["/Encrypt"].get_object()["/P"]) & 0xFFFFFFFF == original_p & 0xFFFFFFFF
+    assert int(out_pdf.trailer["/Encrypt"].get_object()["/P"]) == original_p
     fields = out_pdf.get_fields() or {}
     assert fields[F + "#subform[1].P2_checkbox2[5]"]["/V"] == "/2a"  # read-only Section A box, approved fill
     assert fields[F + "#subform[0].P1_Line6e_State[0]"]["/V"] == "IL"
@@ -199,3 +208,28 @@ def test_weight_outside_range_is_000_with_warning(root: Path, examples: Path) ->
 def test_class_of_admission_is_three_characters(root: Path, examples: Path) -> None:
     p = pkg(root, case(examples, class_of_admission="IR"))
     assert [x for x in p.body.validation if x.rule == "class_of_admission" and x.status is Severity.ERROR]
+
+
+def test_full_rewrite_would_break_the_usage_rights_signature(root: Path, tmp_path: Path) -> None:
+    """Regression guard for the grey-ink report: pypdf's default full rewrite changes the PDF version and moves
+    every byte, so the Adobe signature no longer covers the file. FormPilot must never use it on this form."""
+    from pypdf import PdfWriter
+
+    original = (root / "forms/i-90.pdf").read_bytes()
+    rewritten = tmp_path / "rewrite.pdf"
+    PdfWriter(clone_from=PdfReader(root / "forms/i-90.pdf")).write(rewritten)
+    assert not rewritten.read_bytes().startswith(original)
+    assert PdfReader(rewritten).pdf_header != "%PDF-1.7"
+
+
+def test_incremental_save_keeps_strings_decryptable(root: Path, tmp_path: Path) -> None:
+    """pypdf's own incremental mode writes appended objects unencrypted; ours encrypts them with the document key."""
+    from formpilot.pdf_utils import fill_pdf
+
+    out_pdf = tmp_path / "filled.pdf"
+    name = F + "#subform[0].P1_Line3a_FamilyName[0]"
+    info = fill_pdf(root / "forms/i-90.pdf", out_pdf, {name: "Fictitia"}, strip_xfa=True)
+    assert info.mode == "incremental" and info.original_revision_preserved
+    fields = PdfReader(out_pdf).get_fields() or {}
+    assert fields[name]["/V"] == "Fictitia"
+    assert set(fields) == set(PdfReader(root / "forms/i-90.pdf").get_fields() or {})  # all 213 names decrypt cleanly
