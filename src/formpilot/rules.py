@@ -141,7 +141,7 @@ def _phone(v: Scalar, ctx: Context) -> str | None:
     return None if d[0] not in "01" and d[3] not in "01" or d[3:6] == "555" else "Phone number is not a valid NANP number"
 
 
-@field_rule("email", Category.STRUCTURAL, "name@domain.tld", "Correct the email address")
+@field_rule("email", Category.STRUCTURAL, "an address like name@example.com", "Correct the email address")
 def _email(v: Scalar, ctx: Context) -> str | None:
     return None if re.fullmatch(r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}", str(v)) else "Email address format is invalid"
 
@@ -212,11 +212,13 @@ def _age_on(dob: dt.date, on: dt.date) -> int:
 
 ProfileRule = Callable[[ClientProfile, Context], list[ValidationResult]]
 PROFILE_RULES: dict[str, tuple[Category, ProfileRule]] = {}
+PROFILE_RULE_DOCS: dict[str, str] = {}
 
 
-def profile_rule(name: str, category: Category) -> Callable[[ProfileRule], ProfileRule]:
+def profile_rule(name: str, category: Category, description: str) -> Callable[[ProfileRule], ProfileRule]:
     def deco(fn: ProfileRule) -> ProfileRule:
         PROFILE_RULES[name] = (category, fn)
+        PROFILE_RULE_DOCS[name] = description
         return fn
     return deco
 
@@ -232,7 +234,9 @@ def _require(p: ClientProfile, ctx: Context, rule: str, when: str, keys: list[st
     return out
 
 
-@profile_rule("physical_address_when_different", Category.CROSS_FIELD)
+@profile_rule(
+    "physical_address_when_different", Category.CROSS_FIELD,
+    "Physical street, city, state and ZIP are required when the physical address differs from the mailing address.")
 def _physical(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("physical_same_as_mailing") is False:
         return _require(p, ctx, "physical_address_when_different", "the physical address differs from mailing",
@@ -240,7 +244,8 @@ def _physical(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return []
 
 
-@profile_rule("prior_name_when_changed", Category.CROSS_FIELD)
+@profile_rule("prior_name_when_changed", Category.CROSS_FIELD,
+              "Family and given name as shown on the card are required when the name has legally changed.")
 def _prior_name(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("name_changed") is True:
         return _require(p, ctx, "prior_name_when_changed", "the name has changed",
@@ -248,7 +253,10 @@ def _prior_name(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return []
 
 
-@profile_rule("interpreter_details", Category.CROSS_FIELD)
+@profile_rule(
+    "interpreter_details", Category.CROSS_FIELD,
+    "Interpreter language and names are required when an interpreter is used; 'reads English' and "
+    "'interpreter used' must not both be No, and both Yes is a warning.")
 def _interpreter(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     out: list[ValidationResult] = []
     if p.val("interpreter_used") is True:
@@ -265,14 +273,16 @@ def _interpreter(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return out
 
 
-@profile_rule("preparer_details", Category.CROSS_FIELD)
+@profile_rule("preparer_details", Category.CROSS_FIELD,
+              "Preparer names are required when a preparer is used.")
 def _preparer(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("preparer_used") is True:
         return _require(p, ctx, "preparer_details", "a preparer is used", ["preparer_family_name", "preparer_given_name"])
     return []
 
 
-@profile_rule("unit_type_and_number", Category.CROSS_FIELD)
+@profile_rule("unit_type_and_number", Category.CROSS_FIELD,
+              "Apt/Ste/Flr and the unit number must be given together (warning).")
 def _unit(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     out = []
     for prefix in ("mailing", "physical"):
@@ -284,7 +294,8 @@ def _unit(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return out
 
 
-@profile_rule("admission_after_birth", Category.CROSS_FIELD)
+@profile_rule("admission_after_birth", Category.CROSS_FIELD,
+              "Date of admission cannot precede date of birth.")
 def _admission(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     dob, doa = _as_date(p.val("date_of_birth")), _as_date(p.val("date_of_admission"))
     if dob and doa and doa < dob:
@@ -299,7 +310,11 @@ def _admission(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
 SECTION_B_REASONS = {"lost_stolen_destroyed", "never_received", "mutilated", "dhs_error", "name_changed"}
 
 
-@profile_rule("conditional_resident_reason", Category.ELIGIBILITY)
+@profile_rule(
+    "conditional_resident_reason", Category.ELIGIBILITY,
+    "Conditional residents may only use the Section B reasons (lost/stolen/destroyed, never received, "
+    "mutilated, DHS error, name change). An expiring 2-year card is flagged: removal of conditions is "
+    "generally Form I-751/I-829. Error; never forceable.")
 def _conditional(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     status, reason = p.val("residence_status"), p.val("application_reason")
     if status == "CONDITIONAL" and reason is not None and reason not in SECTION_B_REASONS:
@@ -314,7 +329,10 @@ def _conditional(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return []
 
 
-@profile_rule("turned_14_age", Category.ELIGIBILITY)
+@profile_rule(
+    "turned_14_age", Category.ELIGIBILITY,
+    "Reason 'reached 14th birthday': error if under 14, warning if older than 14 (filing window to be "
+    "confirmed by an attorney).")
 def _turned_14(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("application_reason") != "turned_14":
         return []
@@ -337,7 +355,9 @@ def _turned_14(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return []
 
 
-@profile_rule("expiring_card_window", Category.ELIGIBILITY)
+@profile_rule(
+    "expiring_card_window", Category.ELIGIBILITY,
+    "Reason 'expired or expiring': card expiration date required; warning if it is more than 6 months away.")
 def _expiring(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("application_reason") != "expired_or_expiring":
         return []
@@ -356,7 +376,10 @@ def _expiring(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return []
 
 
-@profile_rule("name_change_evidence", Category.ELIGIBILITY)
+@profile_rule(
+    "name_change_evidence", Category.ELIGIBILITY,
+    "Reason 'name changed' requires Part 1 Item 4 = Yes (error) and a name-change document in the "
+    "evidence set (warning).")
 def _name_change(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     out = []
     if p.val("application_reason") == "name_changed":
@@ -373,7 +396,9 @@ def _name_change(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return out
 
 
-@profile_rule("abandonment_or_removal", Category.ELIGIBILITY)
+@profile_rule(
+    "abandonment_or_removal", Category.ELIGIBILITY,
+    "Filed I-407 / abandoned status is an error flag for attorney review; past removal proceedings is a warning flag.")
 def _abandon(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     out = []
     if p.val("filed_i407_or_abandoned") is True:
@@ -389,7 +414,8 @@ def _abandon(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return out
 
 
-@profile_rule("dhs_error_review", Category.ELIGIBILITY)
+@profile_rule("dhs_error_review", Category.ELIGIBILITY,
+              "DHS-error applications are always flagged for attorney review (warning).")
 def _dhs(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("application_reason") == "dhs_error":
         return [_res("dhs_error_review", Category.ELIGIBILITY, Severity.WARNING,
@@ -402,7 +428,10 @@ def _dhs(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
 # ---- source consistency
 
 
-@profile_rule("source_conflicts", Category.SOURCE_CONSISTENCY)
+@profile_rule(
+    "source_conflicts", Category.SOURCE_CONSISTENCY,
+    "Any disagreement between intake and evidence (or between evidence documents) on the same value is an"
+    " error. FormPilot never chooses a value.")
 def _conflicts(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     out = []
     for key, fv in sorted(p.values.items()):
@@ -422,7 +451,9 @@ def _conflicts(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     return out
 
 
-@profile_rule("birth_citizenship_swap", Category.SOURCE_CONSISTENCY)
+@profile_rule(
+    "birth_citizenship_swap", Category.SOURCE_CONSISTENCY,
+    "Flags a likely swap when the evidence's country of birth equals the intake's country of citizenship.")
 def _swap(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     birth, cit = p.get("country_of_birth"), p.get("country_of_citizenship")
     if birth is None or cit is None:

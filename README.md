@@ -1,0 +1,144 @@
+# FormPilot
+
+**Evidence-grounded form automation:** fill a government form from a client intake workbook, with a source
+reference for every field, five categories of validation, a hash-bound human approval gate, and a filled PDF
+that is independently verified before it is released.
+
+The demo target is USCIS **Form I-90** (Application to Replace Permanent Resident Card), driven by a Claude
+Agent Skill that orchestrates a deterministic Python package.
+
+> **Disclaimer.** FormPilot is a technical demonstration using fictional data. It is not affiliated with USCIS,
+> does not provide legal advice, and does not determine immigration eligibility. Generated documents require
+> independent human verification before submission.
+
+> **Form edition.** The pipeline currently runs against a **synthetic I-90-shaped fixture**
+> (`forms/fixture/i-90-fixture.pdf`, stamped "NOT AN OFFICIAL USCIS FORM"). The official PDF could not be
+> downloaded from the build environment (uscis.gov rejects automated downloads). Adding it is a documented
+> checklist: see [`docs/PDF_COMPATIBILITY.md`](docs/PDF_COMPATIBILITY.md).
+
+## What it demonstrates
+
+1. **Understanding structured client information.** A safe Excel loader produces a typed, source-referenced
+   profile (`Client!B12`).
+2. **Mapping to the right form fields.** A versioned mapping is bound by SHA-256 to one form edition. Each field
+   uses one strategy: source, transform, documented derivation, approved constant, or human-required.
+3. **Validating before acting.** Structural, semantic, cross-field, eligibility (reason-specific flags for
+   attorney review) and source-consistency rules run from a registry.
+4. **Explaining every value.** Every mapped field has a provenance record, blanks included, with one of eight
+   explicit states: `direct · transformed · derived · constant · missing · conflict · not_applicable · human_required`.
+5. **Detecting missing, conflicting and unsupported information.** Evidence that disagrees with the intake is
+   surfaced, never resolved. Every field discovered in the PDF is classified in a coverage report.
+6. **Reproducible, reviewable output.** An immutable review package with a canonical hash; approval bound to
+   that hash; three-level verification (dictionary, appearance streams, two independent renderers with
+   field-region and full-page diffs); atomic, tamper-evident output bundles.
+
+## Quick start
+
+Requires Python 3.12+ and Poppler (`pdftoppm`) for the second renderer.
+
+```bash
+pip install -r requirements.lock && pip install --no-deps -e .
+```
+
+```bash
+python examples/make_examples.py
+```
+
+The clean scenario, end to end:
+
+```bash
+formpilot review examples/intake_exemplar.xlsx --evidence examples/evidence/exemplar
+```
+
+Open `out/review-PKG-…/report.html` and review it, then record the approval:
+
+```bash
+formpilot approve out/review-PKG-*/review.json --by "Demo Reviewer"
+```
+
+```bash
+formpilot fill out/approvals/APR-*.json
+```
+
+```bash
+formpilot verify-bundle out/PKG-*/
+```
+
+Without installing, use `PYTHONPATH=src python -m formpilot …` or `python .claude/skills/uscis-i90-fill/scripts/run.py …`.
+
+## Demo scenarios
+
+| Inputs | Result | Shows |
+|---|---|---|
+| `intake_exemplar.xlsx` + `evidence/exemplar` | READY_FOR_REVIEW → approved → verified PDF | the happy path; evidence corroborates intake |
+| `intake_with_errors.xlsx` | BLOCKED | future DOB, 5-digit A-Number, bad ZIP/phone, missing physical address, each with its cell and action |
+| `intake_conflict.xlsx` + `evidence/conflict` | BLOCKED (not forceable) | A-Number and country of birth disagree with the PR card; likely birth/citizenship swap |
+| `intake_name_change.xlsx` + `evidence/name_change` | REVIEW_REQUIRED | card shows the *prior* name and is matched to it; missing name-change document flagged |
+| `intake_conditional.xlsx` | BLOCKED (eligibility flag) | conditional resident with an expiring 2-year card: flagged for attorney review (generally I-751/I-829) |
+| exemplar, then edit any cell after approval | `APPROVAL_INVALIDATED: input_sha256 mismatch` | nothing published; only `out/failed-…/failure.json` |
+
+## Outputs
+
+A **review bundle** `out/review-PKG-…/` contains `review.json` (the hashed package), `report.html`,
+`validation_summary.json` (issues grouped by sheet with cell, expected value and action) and `coverage.txt/json`.
+
+A **final bundle** `out/PKG-…/` contains `I-90-filled.pdf`, `audit.json` (package, approval, environment at
+approval and at fill, every field record, every validation result, verification), `verification.json`,
+`report.html`, a copy of the approval, and `BUNDLE.json` (hashes of every file, written last).
+
+The report is a review dashboard. It shows overview tiles, coverage, field review by form Part with
+expandable lifecycle details, issues and corrections, evidence traceability (`DOC-001 p.1 → Client!B4 → Part 1,
+Item 3.a`), and a PDF preview with each mapped field outlined and linked to its record. Sensitive values are
+masked unless `--show-pii --i-acknowledge-pii-exposure` is passed.
+
+## Claude Agent Skill
+
+`.claude/skills/uscis-i90-fill/SKILL.md` defines the workflow Claude follows: discover → execute → interpret →
+communicate (exact cells) → request corrections → request approval → generate → verify. It also sets hard
+constraints: never fabricate, never decide eligibility, never resolve conflicts, never sign, never approve or
+force on its own, never claim success before verification. The gate lives in Python, so the skill cannot
+bypass it. `references/` holds the generated field mapping and rule documentation.
+
+## Project layout
+
+```
+src/formpilot/      deterministic package (no Claude dependency)
+.claude/skills/     Claude skill: SKILL.md, mapping YAML, generated references, wrapper scripts
+forms/              manifest.yaml (pinned editions) + synthetic fixture PDF
+schemas/            intake contract (hand-written) + generated JSON Schemas
+templates/          report.html.j2
+examples/           make_examples.py + generated fictional workbooks and seeded evidence
+spike/              Phase 0 fixture generator and PDF compatibility spike
+docs/               ARCHITECTURE · PROVENANCE_MODEL · VALIDATION_DESIGN · THREAT_MODEL · PDF_COMPATIBILITY
+tests/              offline pytest suite (security, provenance, coverage, PDF, approval, end-to-end)
+```
+
+## Development
+
+```bash
+ruff check src tests examples scripts
+```
+
+```bash
+mypy
+```
+
+```bash
+pytest -q
+```
+
+```bash
+formpilot schemas --check
+```
+
+```bash
+python scripts/check_repo_hygiene.py
+```
+
+CI (`.github/workflows/tests.yml`) runs all of the above on Python 3.12 and 3.13 with Poppler installed.
+
+## Not in scope (yet)
+
+OCR or any real document extraction (evidence is manually seeded metadata), other input formats, other
+forms, authenticated reviewers or server-held signing keys. The architecture leaves a seam for each; none is
+implemented until the I-90 pipeline is proven on the official edition.
