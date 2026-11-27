@@ -6,6 +6,7 @@ Reconciliation never chooses a winner: if two sources disagree the value becomes
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from collections.abc import Callable
 
@@ -109,6 +110,37 @@ def build_profile(intake: IntakeData, evidence: EvidenceSet, specs: dict[str, Ke
             values=[ConflictingValue(value=fv.value, source=fv.sources[0]), ConflictingValue(value=ev.value, source=ref)],
         )
 
+    _add_derived_values(values)
     docs = [EvidenceDocumentInfo(id=d.id, filename=d.filename, type=d.type, fictional=d.fictional,
                                  description=d.description, source_file=src) for d, src in evidence.documents]
     return ClientProfile(values=values, documents=docs)
+
+
+def _sixteenth_birthday(dob: dt.date) -> dt.date:
+    try:
+        return dob.replace(year=dob.year + 16)
+    except ValueError:  # 29 February
+        return dob.replace(year=dob.year + 16, day=28)
+
+
+def _add_derived_values(values: dict[str, FieldValue]) -> None:
+    """Profile values computed from other values, with every input cited as a source.
+
+    ``card_expires_after_16th_birthday`` decides between Form I-90 reasons 2.g.1 and 2.g.2
+    (Instructions, edition 01/20/25, pp.5-6). It is left out when an input is missing, unparseable or in
+    conflict, so anything depending on it becomes ``missing`` rather than guessed.
+    """
+    dob, exp = values.get("date_of_birth"), values.get("card_expiration_date")
+    inputs = [fv for fv in (dob, exp) if fv is not None]
+    if len(inputs) != 2 or any(not fv.present or fv.conflict or fv.parse_error for fv in inputs):
+        return
+    assert dob is not None and exp is not None
+    try:
+        after = dt.date.fromisoformat(str(exp.value)) > _sixteenth_birthday(dt.date.fromisoformat(str(dob.value)))
+    except ValueError:
+        return
+    values["card_expires_after_16th_birthday"] = FieldValue(
+        key="card_expires_after_16th_birthday", value=after, value_type="boolean",
+        sources=[*dob.sources, *exp.sources],
+        confidence=Confidence(value=None, method="not_scored", reason="Computed from date of birth and card "
+                              "expiration date"))

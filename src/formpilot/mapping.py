@@ -95,7 +95,7 @@ class FieldSpec(BaseModel):
     label: str
     part: int
     pdf_field: str
-    kind: Literal["text", "checkbox", "radio", "signature"]
+    kind: Literal["text", "checkbox", "radio", "choice", "signature"]
     source: str | None = None
     transform: str = "none"
     options: dict[str, str] | None = None  # radio: profile value -> export value
@@ -107,6 +107,7 @@ class FieldSpec(BaseModel):
     required: bool = False  # required whenever the field applies
     human_required: str | None = None
     review: str | None = None  # always flag for human review, with this reason
+    read_only_ok: str | None = None  # why filling a field the PDF marks read-only is correct
 
     @model_validator(mode="after")
     def _one_strategy(self) -> FieldSpec:
@@ -203,7 +204,26 @@ def _phone(v: Scalar) -> Scalar:
     return d if len(d) == 10 else v
 
 
+def _zip5(v: Scalar) -> Scalar:
+    d = re.sub(r"\D", "", str(v)) if v is not None else ""
+    return d[:5] if len(d) in (5, 9) else v
+
+
+def _weight3(v: Scalar) -> str:
+    """Form I-90 Instructions (01/20/25) p.8: unknown, under 30 or over 699 pounds is entered as "000"."""
+    return f"{v:03d}" if isinstance(v, int) and not isinstance(v, bool) and 30 <= v <= 699 else "000"
+
+
+def _int_string(v: Scalar) -> Scalar:
+    return str(int(v)) if isinstance(v, int) and not isinstance(v, bool) else v
+
+
 TRANSFORMS: dict[str, Callable[[Scalar], Scalar]] = {
+    "zip5": _zip5,
+    "int_string": _int_string,
+    "weight_digit_1": lambda v: _weight3(v)[0],
+    "weight_digit_2": lambda v: _weight3(v)[1],
+    "weight_digit_3": lambda v: _weight3(v)[2],
     "none": lambda v: v,
     "upper": lambda v: v.upper() if isinstance(v, str) else v,
     "date_mmddyyyy": _date_mmddyyyy,
@@ -234,10 +254,18 @@ def _key_required(mapping: MappingSpec, key: str) -> bool:
     return bool(kv and kv.required)
 
 
-def build_records(profile: ClientProfile, mapping: MappingSpec, pages: dict[str, int]) -> list[FieldRecord]:
+def build_records(profile: ClientProfile, mapping: MappingSpec, pages: dict[str, int],
+                  choices: dict[str, dict[str, str]] | None = None) -> list[FieldRecord]:
+    """``choices`` maps choice-field names to the form's own option list; values outside it are not written."""
     records: list[FieldRecord] = []
     for spec in mapping.fields:
-        records.append(_build_one(profile, mapping, spec, pages.get(spec.pdf_field)))
+        rec = _build_one(profile, mapping, spec, pages.get(spec.pdf_field))
+        options = (choices or {}).get(spec.pdf_field)
+        if spec.kind == "choice" and rec.writes_value and options is not None and str(rec.value) not in options:
+            rec = rec.model_copy(update={
+                "state": ProvenanceState.MISSING, "value": None, "display_value": None,
+                "reason": f"Value {rec.value!r} is not one of the options the form offers for {spec.form_item}"})
+        records.append(rec)
     return records
 
 

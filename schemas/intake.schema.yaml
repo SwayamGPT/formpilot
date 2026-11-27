@@ -55,7 +55,8 @@ sheets:
     - key: application_reason
       label: "Reason for application"
       type: enum
-      values: [lost_stolen_destroyed, never_received, mutilated, dhs_error, name_changed, expired_or_expiring, turned_14]
+      values: [lost_stolen_destroyed, never_received, mutilated, dhs_error, name_changed, expired_or_expiring, turned_14,
+              prior_edition_or_other]
     - {key: card_expiration_date, label: "Card expiration date", type: date}
     - {key: class_of_admission, label: "Class of admission", type: string}
     - {key: date_of_admission, label: "Date of admission", type: date}
@@ -74,8 +75,8 @@ sheets:
     - {key: height_feet, label: "Height (feet)", type: integer}
     - {key: height_inches, label: "Height (inches)", type: integer}
     - {key: weight_lbs, label: "Weight (pounds)", type: integer}
-    - {key: eye_color, label: "Eye color", type: enum, values: [Black, Blue, Brown, Gray, Green, Hazel]}
-    - {key: hair_color, label: "Hair color", type: enum, values: [Bald, Black, Blond, Brown, Gray, Red]}
+    - {key: eye_color, label: "Eye color", type: enum, values: [Black, Blue, Brown, Gray, Green, Hazel, Maroon, Pink, Unknown/Other]}
+    - {key: hair_color, label: "Hair color", type: enum, values: [Bald, Black, Blond, Brown, Gray, Red, Sandy, White, Unknown/Other]}
   Contact:
     - {key: daytime_phone, label: "Daytime phone", type: string, sensitive: true}
     - {key: mobile_phone, label: "Mobile phone", type: string, sensitive: true}

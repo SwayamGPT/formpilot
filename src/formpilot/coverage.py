@@ -13,6 +13,7 @@ _KIND_OK: dict[str, Callable[[PdfField], bool]] = {
     "text": lambda f: f.field_type == "/Tx",
     "checkbox": lambda f: f.is_checkbox,
     "radio": lambda f: f.is_radio,
+    "choice": lambda f: f.field_type == "/Ch",
     "signature": lambda f: f.field_type in {"/Sig", "/Tx"},
 }
 
@@ -30,8 +31,9 @@ def build_coverage(inv: Inventory, mapping: MappingSpec) -> CoverageReport:
         if not _KIND_OK[spec.kind](f):
             problems.append(f"{spec.id}: mapped as {spec.kind} but PDF field {spec.pdf_field} is {f.field_type}"
                             f"{' (radio)' if f.is_radio else ''}")
-        if f.read_only and spec.human_required is None:
-            problems.append(f"{spec.id}: PDF field {spec.pdf_field} is read-only")
+        if f.read_only and spec.human_required is None and not spec.read_only_ok:
+            problems.append(f"{spec.id}: PDF field {spec.pdf_field} is read-only (set read_only_ok with a reason "
+                            "if XFA scripts unlock it)")
         if spec.kind == "radio" and spec.options:
             bad = sorted(set(spec.options.values()) - set(f.export_values))
             if bad:

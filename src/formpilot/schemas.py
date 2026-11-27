@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel
 
 from formpilot import docs_gen
+from formpilot.config import load_manifest
 from formpilot.loaders.evidence import EvidenceFile
 from formpilot.loaders.xlsx import IntakeSchema
 from formpilot.mapping import MappingSpec, load_mapping
@@ -30,8 +31,9 @@ def expected_files(root: Path) -> dict[Path, str]:
     files = {root / "schemas" / name: HEADER + yaml.safe_dump(model.model_json_schema(by_alias=True), sort_keys=True,
                                                                allow_unicode=True)
              for name, model in GENERATED.items()}
-    mapping = load_mapping(root / SKILL_DIR / "mapping" / "i90_fields.yaml")
-    files.update(docs_gen.outputs(mapping, root / SKILL_DIR))
+    form = load_manifest(root).forms[0]
+    mappings = {e.edition_id: load_mapping(root / e.mapping) for e in form.editions}
+    files.update(docs_gen.outputs(mappings, form.default_edition, root / SKILL_DIR))
     return files
 
 

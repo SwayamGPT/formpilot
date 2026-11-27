@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -173,15 +174,24 @@ def main() -> None:
     for page in rd.pages:
         for annot in page.get("/Annots", []) or []:
             a = annot.get_object()
-            node = a if "/T" in a else a.get("/Parent", {}).get_object() if a.get("/Parent") else a
-            name = str(node.get("/T", ""))
+            if a.get("/Subtype") != "/Widget":
+                continue
+            node = a if "/T" in a else a["/Parent"].get_object()
+            parts, n = [], node
+            while n is not None:  # fully qualified name (official forms nest fields: form1[0].#subform[0]...)
+                if "/T" in n:
+                    parts.append(str(n["/T"]))
+                n = n["/Parent"].get_object() if n.get("/Parent") is not None else None
+            name = ".".join(reversed(parts))
             if name not in values:
                 continue
             n = a.get("/AP", {}).get("/N")
             if n is None:
                 ap_ok[name] = False
             elif hasattr(n, "get_data"):
-                ap_ok[name] = ap_ok.get(name, True) and values[name].encode() in n.get_object().get_data()
+                # comb fields draw one character per Tj: reassemble every drawn string before comparing
+                drawn = b"".join(re.findall(rb"\(((?:\\.|[^\\)])*)\)", n.get_object().get_data()))
+                ap_ok[name] = ap_ok.get(name, True) and drawn == values[name].encode()
             elif str(a.get("/AS")) == values[name]:
                 ap_ok[name] = True
             else:

@@ -23,9 +23,14 @@ def test_manifest_pins_fixture_edition(root: Path) -> None:
     import yaml
 
     m = yaml.safe_load((root / "forms/manifest.yaml").read_text())
-    ed = m["forms"][0]["editions"][0]
+    eds = {e["edition_id"]: e for e in m["forms"][0]["editions"]}
+    ed = eds["fixture-2026-11"]
     assert ed["official"] is False
     assert sha256_file(root / ed["file"]) == ed["sha256"] == load_mapping(root / MAPPING).form_sha256
+    off = eds["official-2025-01-20"]
+    assert off["official"] is True and m["forms"][0]["default_edition"] == "official-2025-01-20"
+    assert sha256_file(root / off["file"]) == off["sha256"] == load_mapping(root / off["mapping"]).form_sha256
+    assert sha256_file(root / off["instructions"]["file"]) == off["instructions"]["sha256"]
 
 
 def test_inventory_features(root: Path) -> None:

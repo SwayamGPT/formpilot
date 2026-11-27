@@ -114,7 +114,8 @@ def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer]
     repro = compare(m.environment, env_now)
     r = resolve(root, m.locator.edition_id)
     records = rebuilt.body.records
-    values = resolve_checkbox_exports(pdf_values(records), r.inventory)
+    allowed_ro = frozenset(s.pdf_field for s in r.mapping.fields if s.read_only_ok)
+    values = resolve_checkbox_exports(pdf_values(records), r.inventory, allowed_ro)
     leaked = [x.pdf_field for x in records if x.state is ProvenanceState.HUMAN_REQUIRED and x.pdf_field in values]
     if leaked:
         raise FormPilotError("HUMAN_FIELD_VIOLATION", f"human-only fields would be filled: {leaked}")
@@ -123,8 +124,9 @@ def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer]
 
     with Bundle(out_root, rebuilt.package_id, "final") as b:
         pdf_path = b.path("I-90-filled.pdf")
-        fill_pdf(r.form_path, pdf_path, values, strip_xfa=r.inventory.has_xfa)
+        fill_info = fill_pdf(r.form_path, pdf_path, values, strip_xfa=r.inventory.has_xfa)
         report = verify(r.form_path, pdf_path, values, records, r.inventory, renderers)
+        report["fill"] = fill_info.to_json()
         renders = report.pop("_renders")
         if sha256_file(r.form_path) != blank_sha_before:
             report["ok"] = False

@@ -13,6 +13,7 @@ from formpilot.models import (
     Severity,
     ValidationResult,
 )
+from formpilot.pdf_utils import Inventory
 
 _RANK = {"not_run": 0, "passed": 1, "warning": 2, "error": 3}
 
@@ -45,6 +46,24 @@ def attach_results(records: list[FieldRecord], results: list[ValidationResult], 
             rec.review.required = True
             rec.review.status = "pending"
             rec.review.reason = "; ".join(reasons)
+
+
+def fit_results(records: list[FieldRecord], inv: Inventory) -> list[ValidationResult]:
+    """A value longer than the PDF field's /MaxLen would be silently truncated by viewers."""
+    out = []
+    for rec in records:
+        f = inv.fields.get(rec.pdf_field)
+        if f is None or f.max_len is None or not rec.writes_value or rec.kind not in {"text", "choice"}:
+            continue
+        n = len(str(rec.value))
+        if n > f.max_len:
+            out.append(ValidationResult(
+                rule="fits_form_field", category=Category.STRUCTURAL, status=Severity.ERROR,
+                message=f"{rec.form_item} ({rec.label}) has {n} characters but the form field holds {f.max_len}",
+                keys=rec.keys, source_ref=rec.source_refs[0].ref if rec.source_refs else None,
+                source_refs=[r.ref for r in rec.source_refs], expected=f"At most {f.max_len} characters",
+                action="Abbreviate (e.g. USPS street abbreviations) or continue the answer in Part 8"))
+    return out
 
 
 def integrity_results(coverage: CoverageReport, unknown_rules: list[str], edition_ok: bool,

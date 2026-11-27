@@ -126,6 +126,7 @@ $defs:
         - text
         - checkbox
         - radio
+        - choice
         - signature
         title: Kind
         type: string
@@ -152,6 +153,12 @@ $defs:
       pdf_field:
         title: Pdf Field
         type: string
+      read_only_ok:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Read Only Ok
       required:
         default: false
         title: Required

@@ -64,7 +64,7 @@ traced, validated, approved by a human against a hash, generated, and then indep
 | `review_package.py` | build the immutable package and its hashes |
 | `approval.py` | approval creation, HMAC, expiry, hash comparison |
 | `environment.py` | fingerprint + drift comparison |
-| `pdf_utils.py` | inventory, value translation, fill |
+| `pdf_utils.py` | inventory (types, exports, choice options, `/MaxLen`, tooltips), value translation, permission-respecting fill |
 | `render.py`, `verify_pdf.py` | two renderers; three verification levels |
 | `publish.py` | atomic bundles, failure records, bundle verification, retention |
 | `report.py` + `templates/report.html.j2` | review dashboard (autoescaped, PII-masked by default) |

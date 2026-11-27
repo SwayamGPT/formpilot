@@ -197,7 +197,7 @@ class FieldRecord(Strict):
     label: str
     part: int
     page: int | None = None
-    kind: Literal["text", "checkbox", "radio", "signature"]
+    kind: Literal["text", "checkbox", "radio", "choice", "signature"]
     value: str | bool | None = None  # what is (or would be) written to the PDF
     display_value: str | None = None  # human-readable form of value
     state: ProvenanceState

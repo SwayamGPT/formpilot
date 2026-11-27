@@ -70,6 +70,14 @@ enforces them again on the `audit.json` written to disk.
   the name has changed, card name values are reconciled against the **prior** name fields, not the current
   name. This avoids a false conflict (`tests/test_normalize.py`).
 
+## Derived profile values
+
+Some form choices depend on a computation over several intake values. These are added to the profile by
+`normalize.py`, never guessed, and they cite every input cell. Example: `card_expires_after_16th_birthday`
+(from `Client!B12` date of birth and `Card!B4` card expiration). It selects Part 2 box 2.g.1 or 2.g.2 on the
+official form. If an input is missing or in conflict, the value is not created, and the dependent field becomes
+`missing`.
+
 ## Traceability chain shown in the report
 
 `DOC-001 p.1 (Surname line)` → matches `Client!B4` → fills `Part 1, Item 3.a` → `P1_Line3a_FamilyName` on page 1

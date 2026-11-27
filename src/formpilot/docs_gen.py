@@ -53,9 +53,12 @@ def validation_rules_md(m: MappingSpec) -> str:
            "Five categories (plus `integrity` for mapping/form problems). Errors block approval; `--force` "
            "(authorised testing only) can override **structural, semantic and cross_field** errors and nothing "
            "else. Eligibility rules are *flags for attorney review*, never determinations.\n\n",
-           "> **Verification status of eligibility rules:** drafted from the published Form I-90 instructions and "
-           "general practice, **not yet re-verified against the current official edition** (it could not be "
-           "obtained in the build environment). Re-verify each citation before relying on it.\n\n",
+           "> **Verification status of eligibility rules:** every eligibility rule and citation was checked "
+           "against the official *Form I-90 Instructions, edition 01/20/25* (`forms/i-90instr.pdf`, sha256 "
+           "`86904a56f7c9…`). Page numbers refer to that file. Re-check them whenever USCIS publishes a new "
+           "edition. The Instructions are internally inconsistent on one point (filing more than 30 days after "
+           "the 14th birthday: the 2.g notes say reason 2.j, the 2.g.1 text says 2.f); that case is flagged for "
+           "attorney review instead of being resolved.\n\n",
            "## Field validators (configured per key in the mapping)\n\n| Rule | Category | Expected | Action |\n"
            "|---|---|---|---|\n"]
     for r in FIELD_RULES.values():
@@ -76,6 +79,8 @@ def validation_rules_md(m: MappingSpec) -> str:
     return "".join(out)
 
 
-def outputs(mapping: MappingSpec, skill_dir: Path) -> dict[Path, str]:
-    return {skill_dir / "references" / "field_mapping.md": field_mapping_md(mapping),
-            skill_dir / "references" / "validation_rules.md": validation_rules_md(mapping)}
+def outputs(mappings: dict[str, MappingSpec], default_edition: str, skill_dir: Path) -> dict[Path, str]:
+    """One field-mapping page per edition; validation rules documented from the default edition's mapping."""
+    files = {skill_dir / "references" / f"field_mapping_{eid}.md": field_mapping_md(m) for eid, m in mappings.items()}
+    files[skill_dir / "references" / "validation_rules.md"] = validation_rules_md(mappings[default_edition])
+    return files

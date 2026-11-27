@@ -20,6 +20,9 @@ def _isolate_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for var in ("FORMPILOT_APPROVAL_KEY", "FORMPILOT_ALLOW_FORCE", "FORMPILOT_APPROVAL_MAX_AGE_DAYS"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("FORMPILOT_ROOT", str(ROOT))
+    # Most tests pin the synthetic fixture edition (stable, small); tests/test_official_edition.py covers the
+    # official USCIS edition explicitly.
+    monkeypatch.setenv("FORMPILOT_EDITION", "fixture-2026-11")
 
 
 @pytest.fixture(scope="session")

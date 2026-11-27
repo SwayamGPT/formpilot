@@ -4,7 +4,7 @@
 
 Five categories (plus `integrity` for mapping/form problems). Errors block approval; `--force` (authorised testing only) can override **structural, semantic and cross_field** errors and nothing else. Eligibility rules are *flags for attorney review*, never determinations.
 
-> **Verification status of eligibility rules:** drafted from the published Form I-90 instructions and general practice, **not yet re-verified against the current official edition** (it could not be obtained in the build environment). Re-verify each citation before relying on it.
+> **Verification status of eligibility rules:** every eligibility rule and citation was checked against the official *Form I-90 Instructions, edition 01/20/25* (`forms/i-90instr.pdf`, sha256 `86904a56f7c9…`). Page numbers refer to that file. Re-check them whenever USCIS publishes a new edition. The Instructions are internally inconsistent on one point (filing more than 30 days after the 14th birthday: the 2.g notes say reason 2.j, the 2.g.1 text says 2.f); that case is flagged for attorney review instead of being resolved.
 
 ## Field validators (configured per key in the mapping)
 
@@ -18,12 +18,12 @@ Five categories (plus `integrity` for mapping/form problems). Errors block appro
 | `us_zip` | structural | 5 digits or ZIP+4 (12345-6789) | Correct the ZIP code |
 | `phone` | structural | 10-digit U.S. phone number | Correct the phone number |
 | `email` | structural | an address like name@example.com | Correct the email address |
-| `class_of_admission` | structural | 1-4 character code, e.g. IR1, F21, CR1 | Copy the class of admission code from the card |
+| `class_of_admission` | structural | The three-character code on the card, typically one or two letters followed by a number, e.g. IR2 (Instructions p.4) | Copy the class of admission code from the card |
 | `date_of_birth` | semantic | A real past date, applicant younger than 120 | Correct the date of birth in the intake workbook |
 | `past_date` | semantic | A date that is not in the future | Correct the date |
 | `height_feet` | semantic | 2 to 8 feet | Check the height |
 | `height_inches` | semantic | 0 to 11 inches | Check the height |
-| `weight` | semantic | 30 to 700 pounds | Check the weight |
+| `weight` | semantic | 30 to 699 pounds; otherwise the form takes "000" (Instructions p.8) | Confirm the weight; values outside 30-699 are entered as 000 as the Instructions direct |
 
 ## Profile rules (always run)
 
@@ -35,12 +35,14 @@ Five categories (plus `integrity` for mapping/form problems). Errors block appro
 | `preparer_details` | cross_field | Preparer names are required when a preparer is used. |
 | `unit_type_and_number` | cross_field | Apt/Ste/Flr and the unit number must be given together (warning). |
 | `admission_after_birth` | cross_field | Date of admission cannot precede date of birth. |
-| `conditional_resident_reason` | eligibility | Conditional residents may only use the Section B reasons (lost/stolen/destroyed, never received, mutilated, DHS error, name change). An expiring 2-year card is flagged: removal of conditions is generally Form I-751/I-829. Error; never forceable. |
-| `turned_14_age` | eligibility | Reason 'reached 14th birthday': error if under 14, warning if older than 14 (filing window to be confirmed by an attorney). |
-| `expiring_card_window` | eligibility | Reason 'expired or expiring': card expiration date required; warning if it is more than 6 months away. |
-| `name_change_evidence` | eligibility | Reason 'name changed' requires Part 1 Item 4 = Yes (error) and a name-change document in the evidence set (warning). |
-| `abandonment_or_removal` | eligibility | Filed I-407 / abandoned status is an error flag for attorney review; past removal proceedings is a warning flag. |
-| `dhs_error_review` | eligibility | DHS-error applications are always flagged for attorney review (warning). |
+| `conditional_resident_reason` | eligibility | Conditional residents must use Section B, whose only reasons are lost/stolen/destroyed, never received, mutilated, DHS error and name change. Any other reason is flagged (error, never forceable). |
+| `conditional_card_within_90_days` | eligibility | Conditional residents may not use Form I-90, for any reason, to replace a card that is expired or will expire within 90 days (error, never forceable). |
+| `turned_14_age` | eligibility | Reasons 2.g.1/2.g.2 need the 14th birthday within the previous 30 days and an unexpired card; which box applies depends on whether the card expires after the 16th birthday (derived, not chosen). |
+| `expiring_card_window` | eligibility | Reason 'expired or expiring' (2.f) needs the card expiration date, and the card must already be expired or expire within six months; otherwise the application may be denied (error). |
+| `never_received_check` | eligibility | Reason 'issued but never received' applies only if the card was returned to USCIS as undeliverable; otherwise the Instructions direct 'lost, stolen or destroyed' (warning). |
+| `name_change_evidence` | eligibility | Reason 'name changed' requires Part 1 Item 4 = Yes (error) and legal name-change documents registered with the civil authority; a missing name-change document in the evidence set is a warning. |
+| `abandonment_or_removal` | eligibility | A 'Yes' to Part 3 Item 5 (I-407 / abandoned status) is an error flag and a 'Yes' to Item 4 (removal proceedings) a warning flag; either needs a detailed explanation in Part 8, written by a human. |
+| `dhs_error_review` | eligibility | DHS-error applications need the ORIGINAL incorrect card and proof of the correct data (warning). |
 | `source_conflicts` | source_consistency | Any disagreement between intake and evidence (or between evidence documents) on the same value is an error. FormPilot never chooses a value. |
 | `birth_citizenship_swap` | source_consistency | Flags a likely swap when the evidence's country of birth equals the intake's country of citizenship. |
 

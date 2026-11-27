@@ -33,6 +33,8 @@ def _setup_logging(verbose: bool) -> None:
     h.addFilter(RedactingFilter())
     h.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
     logging.basicConfig(level=logging.DEBUG if verbose else logging.INFO, handlers=[h], force=True)
+    # pypdf logs harmless notices while decrypting the official USCIS PDF (empty user password)
+    logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 
 def _date(s: str) -> dt.date:

@@ -12,6 +12,7 @@ so all three must pass.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -37,10 +38,39 @@ class Check:
     detail: str
 
 
-def _pdf_escape(s: str) -> list[bytes]:
-    lit = s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    return [s.encode("latin-1", "replace"), lit.encode("latin-1", "replace"),
-            s.encode("latin-1", "replace").hex().encode(), s.encode("latin-1", "replace").hex().upper().encode()]
+_STRING = re.compile(rb"\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]*>")
+_ESCAPES = {b"n": b"\n", b"r": b"\r", b"t": b"\t", b"b": b"\b", b"f": b"\f", b"(": b"(", b")": b")", b"\\": b"\\"}
+
+
+def shown_text(stream: bytes) -> str:
+    """Concatenate every string operand drawn in a content stream (Tj, TJ, ', ").
+
+    Comb fields (e.g. the official I-90's A-Number) draw one character per operator, so the value
+    never appears as one literal; we reassemble it instead of searching for it.
+    """
+    out = bytearray()
+    for m in _STRING.finditer(stream):
+        tok = m.group()
+        if tok.startswith(b"<"):
+            hexs = re.sub(rb"\s", b"", tok[1:-1])
+            out += bytes.fromhex((hexs + b"0" * (len(hexs) % 2)).decode())
+            continue
+        body, i = tok[1:-1], 0
+        while i < len(body):
+            c = body[i:i + 1]
+            if c == b"\\" and i + 1 < len(body):
+                nxt = body[i + 1:i + 2]
+                octal = re.match(rb"[0-7]{1,3}", body[i + 1:i + 4])
+                if octal:
+                    out.append(int(octal.group(), 8) & 0xFF)
+                    i += 1 + len(octal.group())
+                    continue
+                out += _ESCAPES.get(nxt, nxt)
+                i += 2
+                continue
+            out += c
+            i += 1
+    return out.decode("latin-1")
 
 
 def level1(filled: Path, expected: dict[str, str], records: list[FieldRecord]) -> dict[str, Any]:
@@ -77,7 +107,8 @@ def level2(filled: Path, expected: dict[str, str], inv: Inventory) -> dict[str, 
         ws = seen.get(name, [])
         if len(ws) != len(f.widgets):
             failures.append(f"{name}: expected {len(f.widgets)} widgets, found {len(ws)}")
-        if f.field_type == "/Tx":
+        if f.field_type in {"/Tx", "/Ch"}:
+            shown = f.options.get(want, want) if f.field_type == "/Ch" else want  # choices draw their display text
             for i, w in enumerate(ws):
                 widgets_checked += 1
                 ap = w.get("/AP")
@@ -85,7 +116,7 @@ def level2(filled: Path, expected: dict[str, str], inv: Inventory) -> dict[str, 
                 data = n.get_object().get_data() if n is not None and hasattr(n.get_object(), "get_data") else b""
                 if not data:
                     failures.append(f"{name} widget {i + 1}: no appearance stream")
-                elif not any(tok in data for tok in _pdf_escape(want)):
+                elif shown_text(data) != shown:
                     failures.append(f"{name} widget {i + 1}: appearance stream does not contain the value")
         else:
             on = [w for w in ws if str(w.get("/AS")) == want]

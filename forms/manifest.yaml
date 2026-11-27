@@ -4,8 +4,33 @@ manifest_version: 1
 forms:
   - id: I-90
     name: Application to Replace Permanent Resident Card
-    default_edition: fixture-2026-11
+    default_edition: official-2025-01-20
     editions:
+      - edition_id: official-2025-01-20
+        official: true
+        file: forms/i-90.pdf
+        sha256: fd436062284fd572224509e0e17a795f915734f7e7c0fca8a161d0a9976f83a0
+        page_count: 7
+        edition_date: "2025-01-20"
+        source: >-
+          Official USCIS Form I-90 (edition 01/20/25, OMB 1615-0082, expires 02/28/2027), downloaded from
+          www.uscis.gov by the repository owner and committed unmodified (commit 3afe249). Public domain U.S.
+          government work.
+        downloaded_at: "2026-11-27"
+        mapping: .claude/skills/uscis-i90-fill/mapping/i90_official_2025-01-20.yaml
+        instructions:
+          file: forms/i-90instr.pdf
+          sha256: 86904a56f7c971d736d9298b98fa42b2a4ae752725b19cb5973796bea1f5669c
+          edition_date: "2025-01-20"
+        xfa: hybrid
+        compatibility: >-
+          Phase 0 spike passed on this file (docs/spike/official-2025-01-20-findings.json): hybrid AcroForm+XFA,
+          195 fields, fillable with pypdf; values verified by dictionary readback, appearance streams (comb fields
+          reassembled) and PDFium + Poppler renders with 0 changed pixels outside fields on all 7 pages.
+        notes: >-
+          "Select one" items are groups of separate checkbox fields; many fields are read-only in the AcroForm
+          layer and unlocked by XFA scripts (see read_only_ok in the mapping). Acrobat behaviour after /XFA removal
+          has not been checked in Adobe Acrobat.
       - edition_id: fixture-2026-11
         official: false
         file: forms/fixture/i-90-fixture.pdf
@@ -22,11 +47,3 @@ forms:
           Phase 0 spike passed (docs/PDF_COMPATIBILITY.md): AcroForm fill via pypdf, generated appearance
           streams, NeedAppearances=false, stub /XFA stripped from output copy; verified by dictionary
           readback, appearance-stream inspection and PDFium + Poppler renders.
-    # The official edition is a pinned dependency that has not been obtained yet: www.uscis.gov
-    # rejects automated downloads from the build environment. To add it: commit forms/i-90.pdf,
-    # run `python spike/pdf_spike.py forms/i-90.pdf <tmp>` and `formpilot inspect forms/i-90.pdf`,
-    # record edition_date/sha256 here, and create a mapping bound to its sha256.
-    pending_editions:
-      - edition_id: official-current
-        file: forms/i-90.pdf
-        status: not yet obtained (see docs/PDF_COMPATIBILITY.md)

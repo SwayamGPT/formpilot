@@ -11,10 +11,10 @@ Agent Skill that orchestrates a deterministic Python package.
 > does not provide legal advice, and does not determine immigration eligibility. Generated documents require
 > independent human verification before submission.
 
-> **Form edition.** The pipeline currently runs against a **synthetic I-90-shaped fixture**
-> (`forms/fixture/i-90-fixture.pdf`, stamped "NOT AN OFFICIAL USCIS FORM"). The official PDF could not be
-> downloaded from the build environment (uscis.gov rejects automated downloads). Adding it is a documented
-> checklist: see [`docs/PDF_COMPATIBILITY.md`](docs/PDF_COMPATIBILITY.md).
+> **Form editions.** The default is the **official USCIS Form I-90, edition 01/20/25** (`forms/i-90.pdf`,
+> committed unmodified with its Instructions and pinned by SHA-256). A synthetic I-90-shaped fixture
+> (`forms/fixture/`, stamped "NOT AN OFFICIAL USCIS FORM") is kept for fast deterministic tests; select it with
+> `--edition fixture-2026-11`. Compatibility findings for both: [`docs/PDF_COMPATIBILITY.md`](docs/PDF_COMPATIBILITY.md).
 
 ## What it demonstrates
 
@@ -22,13 +22,17 @@ Agent Skill that orchestrates a deterministic Python package.
    profile (`Client!B12`).
 2. **Mapping to the right form fields.** A versioned mapping is bound by SHA-256 to one form edition. Each field
    uses one strategy: source, transform, documented derivation, approved constant, or human-required.
-3. **Validating before acting.** Structural, semantic, cross-field, eligibility (reason-specific flags for
-   attorney review) and source-consistency rules run from a registry.
+3. **Validating before acting.** Structural, semantic, cross-field, eligibility and source-consistency rules
+   run from a registry. Eligibility rules are reason-specific flags for attorney review, each cited to a page of
+   the edition 01/20/25 Instructions.
 4. **Explaining every value.** Every mapped field has a provenance record, blanks included, with one of eight
    explicit states: `direct · transformed · derived · constant · missing · conflict · not_applicable · human_required`.
 5. **Detecting missing, conflicting and unsupported information.** Evidence that disagrees with the intake is
    surfaced, never resolved. Every field discovered in the PDF is classified in a coverage report.
-6. **Reproducible, reviewable output.** An immutable review package with a canonical hash; approval bound to
+6. **Respecting the real form.** On the official PDF, every "select one" item is a group of separate checkboxes,
+   many fields are unlocked only by XFA scripts, values must fit `/MaxLen` and choice lists, and the file is
+   encrypted with "fill forms only" permissions. The output keeps those permissions and the XFA packet.
+7. **Reproducible, reviewable output.** An immutable review package with a canonical hash; approval bound to
    that hash; three-level verification (dictionary, appearance streams, two independent renderers with
    field-region and full-page diffs); atomic, tamper-evident output bundles.
 
@@ -74,7 +78,7 @@ Without installing, use `PYTHONPATH=src python -m formpilot …` or `python .cla
 | `intake_with_errors.xlsx` | BLOCKED | future DOB, 5-digit A-Number, bad ZIP/phone, missing physical address, each with its cell and action |
 | `intake_conflict.xlsx` + `evidence/conflict` | BLOCKED (not forceable) | A-Number and country of birth disagree with the PR card; likely birth/citizenship swap |
 | `intake_name_change.xlsx` + `evidence/name_change` | REVIEW_REQUIRED | card shows the *prior* name and is matched to it; missing name-change document flagged |
-| `intake_conditional.xlsx` | BLOCKED (eligibility flag) | conditional resident with an expiring 2-year card: flagged for attorney review (generally I-751/I-829) |
+| `intake_conditional.xlsx` | BLOCKED (eligibility flag) | conditional resident whose 2-year card is not lost/stolen/etc. but expiring: Instructions p.1 route this to I-751/I-829 |
 | exemplar, then edit any cell after approval | `APPROVAL_INVALIDATED: input_sha256 mismatch` | nothing published; only `out/failed-…/failure.json` |
 
 ## Outputs
@@ -104,7 +108,7 @@ bypass it. `references/` holds the generated field mapping and rule documentatio
 ```
 src/formpilot/      deterministic package (no Claude dependency)
 .claude/skills/     Claude skill: SKILL.md, mapping YAML, generated references, wrapper scripts
-forms/              manifest.yaml (pinned editions) + synthetic fixture PDF
+forms/              manifest.yaml (pinned editions), official i-90.pdf + i-90instr.pdf, synthetic fixture
 schemas/            intake contract (hand-written) + generated JSON Schemas
 templates/          report.html.j2
 examples/           make_examples.py + generated fictional workbooks and seeded evidence
@@ -140,5 +144,5 @@ CI (`.github/workflows/tests.yml`) runs all of the above on Python 3.12 and 3.13
 ## Not in scope (yet)
 
 OCR or any real document extraction (evidence is manually seeded metadata), other input formats, other
-forms, authenticated reviewers or server-held signing keys. The architecture leaves a seam for each; none is
-implemented until the I-90 pipeline is proven on the official edition.
+forms, authenticated reviewers or server-held signing keys. The architecture leaves a seam for each. Also not
+yet done: checking the generated official PDF in Adobe Acrobat, which renders XFA; see docs/PDF_COMPATIBILITY.md.

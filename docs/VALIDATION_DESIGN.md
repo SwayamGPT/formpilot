@@ -45,7 +45,18 @@ I-751/I-829). A conditional resident whose card was lost may use the I-90, and t
 eligibility message tells the user to *flag for attorney review*. FormPilot never states that someone is or is
 not eligible.
 
-All eligibility citations are marked as *not yet re-verified against the current official edition*.
+Every eligibility rule was checked against the official *Form I-90 Instructions, edition 01/20/25*
+(`forms/i-90instr.pdf`), and each result cites the page. Checking them changed several rules:
+
+* conditional residents: added the rule that a card expired or expiring within **90 days** cannot be replaced
+  with Form I-90 *for any reason* (p.1). Previously only the reason was checked;
+* reached 14th birthday: now requires the 14th birthday within the last 30 days and an unexpired card, and the
+  2.g.1 / 2.g.2 box is **derived** from whether the card expires after the 16th birthday (pp.5-6). The
+  Instructions conflict on the alternative reason (2.j vs 2.f), so that case is flagged rather than resolved;
+* card expiring: a card not expiring within six months is now an **error** ("may be denied", p.5);
+* card never received: a new warning, since this reason applies only when the card was returned as undeliverable (pp.4, 7);
+* DHS error: the warning now says the **original** card is required, not a copy (pp.5, 7);
+* weight: 30-699 lb; outside that the form takes `000` (p.8). Class of admission: the three-character code (p.4).
 
 ## Gate
 

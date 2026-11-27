@@ -11,7 +11,7 @@ from pathlib import Path
 from formpilot.config import load_manifest, resolve_in_root
 from formpilot.coverage import build_coverage
 from formpilot.environment import fingerprint
-from formpilot.gate import attach_results, decide, integrity_results
+from formpilot.gate import attach_results, decide, fit_results, integrity_results
 from formpilot.integrity import evidence_dir_hashes, sha256_file, sha256_json
 from formpilot.loaders.evidence import load_evidence
 from formpilot.loaders.xlsx import IntakeSchema, load_intake, load_intake_schema
@@ -80,10 +80,12 @@ def build_package(root: Path, intake_path: Path, evidence_dir: Path | None, *, e
     ev_sha, ev_files = evidence_dir_hashes(evidence_dir)
 
     profile = build_profile(intake, evidence, specs)
-    records = build_records(profile, r.mapping, r.inventory.first_page())
+    choices = {n: f.options for n, f in r.inventory.fields.items() if f.field_type == "/Ch"}
+    records = build_records(profile, r.mapping, r.inventory.first_page(), choices)
     coverage = build_coverage(r.inventory, r.mapping)
     ctx = Context(today=as_of, sensitive=r.schema.sensitive_keys(), mapping=r.mapping)
     results = run_validation(profile, records, ctx)
+    results += fit_results(records, r.inventory)
 
     problems = []
     if form_sha != r.manifest_sha256:

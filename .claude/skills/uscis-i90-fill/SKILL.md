@@ -20,10 +20,12 @@ and explain that to the user. You never substitute your own judgement for its re
 
 ## 1. Purpose and supported form
 
-- Form: **I-90**, editions listed in `forms/manifest.yaml`. Today only `fixture-2026-11`, a **synthetic
-  I-90-shaped fixture**, not the official form. Say so whenever you show output.
-- The mapping is `mapping/i90_fields.yaml` (bound to one edition by SHA-256). Field-by-field documentation:
-  `references/field_mapping.md`. Rules: `references/validation_rules.md`.
+- Form: **I-90**. Default edition `official-2025-01-20`, the official USCIS form (edition 01/20/25, `forms/i-90.pdf`).
+  `fixture-2026-11` is a synthetic test form; if a run used it (`--edition fixture-2026-11`), say so.
+- Each edition has its own mapping in `mapping/`, bound by SHA-256. Field documentation:
+  `references/field_mapping_<edition>.md`. Rules and their Instructions page citations: `references/validation_rules.md`.
+- The generated PDF keeps the official form's permissions and XFA packet. It has not been checked in Adobe
+  Acrobat; tell the user to check it there before relying on Acrobat for review.
 
 ## 2. Required inputs
 

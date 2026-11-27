@@ -1,0 +1,1514 @@
+# I-90 field mapping for the OFFICIAL USCIS edition 01/20/25 (forms/i-90.pdf), bound by sha256.
+# Field names come from `formpilot inspect forms/i-90.pdf`; item numbers and wording from the field tooltips
+# and the edition 01/20/25 Instructions. On this form every "select one" item is a group of separate
+# checkbox fields (one export value each), so they are mapped as documented derived checkboxes.
+# read_only_ok documents why a field the AcroForm layer locks may be filled (XFA scripts unlock it).
+mapping_version: 1.0.0
+form_id: I-90
+edition_id: official-2025-01-20
+form_sha256: fd436062284fd572224509e0e17a795f915734f7e7c0fca8a161d0a9976f83a0
+instructions_reference: Form I-90 Instructions, edition 01/20/25 (forms/i-90instr.pdf, sha256 86904a56f7c9...). Page numbers in citations
+  refer to that file.
+validation:
+  a_number:
+    required: true
+    validators:
+    - a_number
+  uscis_account_number:
+    validators:
+    - uscis_account
+  family_name:
+    required: true
+    validators:
+    - name_characters
+  given_name:
+    required: true
+    validators:
+    - name_characters
+  middle_name:
+    validators:
+    - name_characters
+  name_changed:
+    required: true
+  prior_family_name:
+    validators:
+    - name_characters
+  prior_given_name:
+    validators:
+    - name_characters
+  prior_middle_name:
+    validators:
+    - name_characters
+  gender:
+    required: true
+  date_of_birth:
+    required: true
+    validators:
+    - date_of_birth
+  city_of_birth:
+    required: true
+  country_of_birth:
+    required: true
+  mother_given_name:
+    required: true
+    validators:
+    - name_characters
+  father_given_name:
+    required: true
+    validators:
+    - name_characters
+  ssn:
+    validators:
+    - ssn
+  mailing_street:
+    required: true
+  mailing_city:
+    required: true
+  mailing_state:
+    required: true
+    validators:
+    - us_state
+  mailing_zip:
+    required: true
+    validators:
+    - us_zip
+  physical_same_as_mailing:
+    required: true
+  physical_state:
+    validators:
+    - us_state
+  physical_zip:
+    validators:
+    - us_zip
+  residence_status:
+    required: true
+  application_reason:
+    required: true
+  class_of_admission:
+    required: true
+    validators:
+    - class_of_admission
+  date_of_admission:
+    required: true
+    validators:
+    - past_date
+  location_applied:
+    required: true
+  location_issued:
+    required: true
+  ever_in_removal_proceedings:
+    required: true
+  filed_i407_or_abandoned:
+    required: true
+  ethnicity:
+    required: true
+  race:
+    required: true
+  height_feet:
+    required: true
+    validators:
+    - height_feet
+  height_inches:
+    required: true
+    validators:
+    - height_inches
+  weight_lbs:
+    required: true
+    validators:
+    - weight
+  eye_color:
+    required: true
+  hair_color:
+    required: true
+  daytime_phone:
+    required: true
+    validators:
+    - phone
+  mobile_phone:
+    validators:
+    - phone
+  email:
+    validators:
+    - email
+  reads_english:
+    required: true
+  interpreter_used:
+    required: true
+  preparer_used:
+    required: true
+  accommodation_requested:
+    required: true
+fields:
+- id: p1_a_number
+  form_item: Part 1, Item 1
+  label: A-Number
+  part: 1
+  pdf_field: form1[0].#subform[0].#area[1].P1_Line1_AlienNumber[0]
+  kind: text
+  source: a_number
+  transform: a_number_digits
+- id: p1_account
+  form_item: Part 1, Item 2
+  label: USCIS Online Account Number
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line2_AcctIdentifier[0]
+  kind: text
+  source: uscis_account_number
+  transform: digits
+- id: p1_family_name
+  form_item: Part 1, Item 3.a
+  label: Family Name
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line3a_FamilyName[0]
+  kind: text
+  source: family_name
+- id: p1_given_name
+  form_item: Part 1, Item 3.b
+  label: Given Name
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line3b_GivenName[0]
+  kind: text
+  source: given_name
+- id: p1_middle_name
+  form_item: Part 1, Item 3.c
+  label: Middle Name
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line3c_MiddleName[0]
+  kind: text
+  source: middle_name
+- id: p1_name_changed_yes
+  form_item: Part 1, Item 4
+  label: 'Name legally changed: Yes'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_checkbox4[0]
+  kind: checkbox
+  derive:
+    key: name_changed
+    equals: true
+- id: p1_name_changed_no
+  form_item: Part 1, Item 4
+  label: 'Name legally changed: No'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_checkbox4[1]
+  kind: checkbox
+  derive:
+    key: name_changed
+    equals: false
+- id: p1_prior_family_name
+  form_item: Part 1, Item 5.a
+  label: 'Name on card: Family Name'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line5a_FamilyName[0]
+  kind: text
+  source: prior_family_name
+  applies_when: &id001
+    key: name_changed
+    equals: true
+  not_applicable_reason: Name has not changed (Part 1, Item 4 = No)
+  read_only_ok: Locked in the AcroForm layer; the form's XFA script unlocks it when the related box is selected (Item 4 = Yes)
+  required: true
+- id: p1_prior_given_name
+  form_item: Part 1, Item 5.b
+  label: 'Name on card: Given Name'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line5b_GivenName[0]
+  kind: text
+  source: prior_given_name
+  applies_when: *id001
+  not_applicable_reason: Name has not changed (Part 1, Item 4 = No)
+  read_only_ok: Locked in the AcroForm layer; the form's XFA script unlocks it when the related box is selected (Item 4 = Yes)
+  required: true
+- id: p1_prior_middle_name
+  form_item: Part 1, Item 5.c
+  label: 'Name on card: Middle Name'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line5c_MiddleName[0]
+  kind: text
+  source: prior_middle_name
+  applies_when: *id001
+  not_applicable_reason: Name has not changed (Part 1, Item 4 = No)
+  read_only_ok: Locked in the AcroForm layer; the form's XFA script unlocks it when the related box is selected (Item 4 = Yes)
+- id: p1_mail_care_of
+  form_item: Part 1, Item 6.a
+  label: 'Mailing: In Care Of'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line6a_InCareofName[0]
+  kind: text
+  source: mailing_in_care_of
+- id: p1_mail_street
+  form_item: Part 1, Item 6.b
+  label: 'Mailing: Street'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line6b_StreetNumberName[0]
+  kind: text
+  source: mailing_street
+- id: p1_mail_unit_apt
+  form_item: Part 1, Item 6.c
+  label: 'Mailing: Apt.'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_checkbox6c_Unit[0]
+  kind: checkbox
+  derive:
+    key: mailing_unit_type
+    equals: Apt
+- id: p1_mail_unit_ste
+  form_item: Part 1, Item 6.c
+  label: 'Mailing: Ste.'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_checkbox6c_Unit[1]
+  kind: checkbox
+  derive:
+    key: mailing_unit_type
+    equals: Ste
+- id: p1_mail_unit_flr
+  form_item: Part 1, Item 6.c
+  label: 'Mailing: Flr.'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_checkbox6c_Unit[2]
+  kind: checkbox
+  derive:
+    key: mailing_unit_type
+    equals: Flr
+- id: p1_mail_unit_no
+  form_item: Part 1, Item 6.c
+  label: 'Mailing: Unit Number'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line6c_AptSteFlrNumber[0]
+  kind: text
+  source: mailing_unit_number
+  read_only_ok: Locked in the AcroForm layer; the form's XFA script unlocks it when the related box is selected (Apt./Ste./Flr.)
+- id: p1_mail_city
+  form_item: Part 1, Item 6.d
+  label: 'Mailing: City'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line6d_CityOrTown[0]
+  kind: text
+  source: mailing_city
+- id: p1_mail_state
+  form_item: Part 1, Item 6.e
+  label: 'Mailing: State'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line6e_State[0]
+  kind: choice
+  source: mailing_state
+  transform: upper
+- id: p1_mail_zip
+  form_item: Part 1, Item 6.f
+  label: 'Mailing: ZIP Code'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line6f_ZipCode[0]
+  kind: text
+  source: mailing_zip
+  transform: zip5
+- id: p1_mail_country
+  form_item: Part 1, Item 6.i
+  label: 'Mailing: Country'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line6i_Country[0]
+  kind: text
+  constant: United States
+  constant_rule: 'R-ADDR-US: USCIS mails cards only to a valid U.S. address (Instructions p.3); the demo accepts U.S. addresses only'
+- id: p1_phys_street
+  form_item: Part 1, Item 7.a
+  label: 'Physical: Street'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line7a_StreetNumberName[0]
+  kind: text
+  source: physical_street
+  required: true
+  applies_when: &id002
+    key: physical_same_as_mailing
+    equals: false
+  not_applicable_reason: Physical address is the same as the mailing address
+- id: p1_phys_unit_apt
+  form_item: Part 1, Item 7.b
+  label: 'Physical: Apt.'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_checkbox7b_Unit[0]
+  kind: checkbox
+  derive:
+    key: physical_unit_type
+    equals: Apt
+  applies_when: *id002
+  not_applicable_reason: Physical address is the same as the mailing address
+- id: p1_phys_unit_ste
+  form_item: Part 1, Item 7.b
+  label: 'Physical: Ste.'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_checkbox7b_Unit[1]
+  kind: checkbox
+  derive:
+    key: physical_unit_type
+    equals: Ste
+  applies_when: *id002
+  not_applicable_reason: Physical address is the same as the mailing address
+- id: p1_phys_unit_flr
+  form_item: Part 1, Item 7.b
+  label: 'Physical: Flr.'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_checkbox7b_Unit[2]
+  kind: checkbox
+  derive:
+    key: physical_unit_type
+    equals: Flr
+  applies_when: *id002
+  not_applicable_reason: Physical address is the same as the mailing address
+- id: p1_phys_unit_no
+  form_item: Part 1, Item 7.b
+  label: 'Physical: Unit Number'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line7b_AptSteFlrNumber[0]
+  kind: text
+  source: physical_unit_number
+  applies_when: *id002
+  not_applicable_reason: Physical address is the same as the mailing address
+  read_only_ok: Locked in the AcroForm layer; the form's XFA script unlocks it when the related box is selected (Apt./Ste./Flr.)
+- id: p1_phys_city
+  form_item: Part 1, Item 7.c
+  label: 'Physical: City'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line7c_CityOrTown[0]
+  kind: text
+  source: physical_city
+  required: true
+  applies_when: *id002
+  not_applicable_reason: Physical address is the same as the mailing address
+- id: p1_phys_state
+  form_item: Part 1, Item 7.d
+  label: 'Physical: State'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line7d_State[0]
+  kind: choice
+  source: physical_state
+  transform: upper
+  required: true
+  applies_when: *id002
+  not_applicable_reason: Physical address is the same as the mailing address
+- id: p1_phys_zip
+  form_item: Part 1, Item 7.e
+  label: 'Physical: ZIP Code'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line7e_ZipCode[0]
+  kind: text
+  source: physical_zip
+  transform: zip5
+  required: true
+  applies_when: *id002
+  not_applicable_reason: Physical address is the same as the mailing address
+- id: p1_phys_country
+  form_item: Part 1, Item 7.h
+  label: 'Physical: Country'
+  part: 1
+  pdf_field: form1[0].#subform[0].P1_Line7h_Country[0]
+  kind: text
+  constant: United States
+  constant_rule: 'R-ADDR-US: the demo accepts U.S. physical addresses only'
+  applies_when: *id002
+  not_applicable_reason: Physical address is the same as the mailing address
+- id: p1_sex_male
+  form_item: Part 1, Item 8
+  label: 'Sex: Male'
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line8_male[0]
+  kind: checkbox
+  derive:
+    key: gender
+    equals: Male
+- id: p1_sex_female
+  form_item: Part 1, Item 8
+  label: 'Sex: Female'
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line8_female[0]
+  kind: checkbox
+  derive:
+    key: gender
+    equals: Female
+- id: p1_dob
+  form_item: Part 1, Item 9
+  label: Date of Birth
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line9_DateOfBirth[0]
+  kind: text
+  source: date_of_birth
+  transform: date_mmddyyyy
+- id: p1_city_birth
+  form_item: Part 1, Item 10
+  label: City/Town/Village of Birth
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line10_CityTownOfBirth[0]
+  kind: text
+  source: city_of_birth
+- id: p1_country_birth
+  form_item: Part 1, Item 11
+  label: Country of Birth
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line11_CountryofBirth[0]
+  kind: text
+  source: country_of_birth
+- id: p1_mother
+  form_item: Part 1, Item 12
+  label: Mother's Given Name
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line12_MotherGivenName[0]
+  kind: text
+  source: mother_given_name
+- id: p1_father
+  form_item: Part 1, Item 13
+  label: Father's Given Name
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line13_FatherGivenName[0]
+  kind: text
+  source: father_given_name
+- id: p1_class_admission
+  form_item: Part 1, Item 14
+  label: Class of Admission
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line14_ClassOfAdmission[0]
+  kind: text
+  source: class_of_admission
+  transform: upper
+- id: p1_date_admission
+  form_item: Part 1, Item 15
+  label: Date of Admission
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line15_DateOfAdmission[0]
+  kind: text
+  source: date_of_admission
+  transform: date_mmddyyyy
+- id: p1_ssn
+  form_item: Part 1, Item 16
+  label: U.S. Social Security Number
+  part: 1
+  pdf_field: form1[0].#subform[1].P1_Line16_SSN[0]
+  kind: text
+  source: ssn
+  transform: digits
+- id: p2_status_lpr
+  form_item: Part 2, Item 1.a
+  label: 'Status: Lawful permanent resident'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox1[0]
+  kind: checkbox
+  derive:
+    key: residence_status
+    equals: LPR
+- id: p2_status_commuter
+  form_item: Part 2, Item 1.b
+  label: 'Status: Permanent resident in commuter status'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox1[1]
+  kind: checkbox
+  derive:
+    key: residence_status
+    equals: COMMUTER
+- id: p2_status_conditional
+  form_item: Part 2, Item 1.c
+  label: 'Status: Conditional permanent resident'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox1[2]
+  kind: checkbox
+  derive:
+    key: residence_status
+    equals: CONDITIONAL
+- id: p2_a_2a
+  form_item: Part 2, Item 2.a
+  label: 'Section A: card lost, stolen or destroyed'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[5]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: lost_stolen_destroyed
+  applies_when: &id003
+    key: residence_status
+    in:
+    - LPR
+    - COMMUTER
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_a_2b
+  form_item: Part 2, Item 2.b
+  label: 'Section A: card issued but never received'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[6]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: never_received
+  applies_when: *id003
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_a_2c
+  form_item: Part 2, Item 2.c
+  label: 'Section A: card mutilated'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[7]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: mutilated
+  applies_when: *id003
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_a_2d
+  form_item: Part 2, Item 2.d
+  label: 'Section A: incorrect data (DHS error)'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[4]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: dhs_error
+  applies_when: *id003
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_a_2e
+  form_item: Part 2, Item 2.e
+  label: 'Section A: name/biographic info legally changed'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[0]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: name_changed
+  applies_when: *id003
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_a_2f
+  form_item: Part 2, Item 2.f
+  label: 'Section A: card expired or expires within 6 months'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[1]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: expired_or_expiring
+  applies_when: *id003
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_a_2j
+  form_item: Part 2, Item 2.j
+  label: 'Section A: prior edition card or other reason'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[8]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: prior_edition_or_other
+  applies_when: *id003
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_a_2g1
+  form_item: Part 2, Item 2.g.1
+  label: 'Section A: reached 14th birthday, card expires AFTER 16th birthday'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[2]
+  kind: checkbox
+  derive:
+    all:
+    - key: application_reason
+      equals: turned_14
+    - key: card_expires_after_16th_birthday
+      equals: true
+  applies_when: *id003
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_a_2g2
+  form_item: Part 2, Item 2.g.2
+  label: 'Section A: reached 14th birthday, card expires BEFORE 16th birthday'
+  part: 2
+  pdf_field: form1[0].#subform[1].P2_checkbox2[3]
+  kind: checkbox
+  derive:
+    all:
+    - key: application_reason
+      equals: turned_14
+    - key: card_expires_after_16th_birthday
+      equals: false
+  applies_when: *id003
+  not_applicable_reason: Section A is only for lawful permanent residents and commuters (Instructions p.4)
+  read_only_ok: Section A boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.a or 1.b
+    is selected
+- id: p2_b_3a
+  form_item: Part 2, Item 3.a
+  label: 'Section B: card lost, stolen or destroyed'
+  part: 2
+  pdf_field: form1[0].#subform[2].P2_checkbox3[4]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: lost_stolen_destroyed
+  applies_when: &id004
+    key: residence_status
+    equals: CONDITIONAL
+  not_applicable_reason: Section B is only for conditional permanent residents (Instructions p.6)
+  read_only_ok: Section B boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.c is selected
+- id: p2_b_3b
+  form_item: Part 2, Item 3.b
+  label: 'Section B: card issued but never received'
+  part: 2
+  pdf_field: form1[0].#subform[2].P2_checkbox3[0]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: never_received
+  applies_when: *id004
+  not_applicable_reason: Section B is only for conditional permanent residents (Instructions p.6)
+  read_only_ok: Section B boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.c is selected
+- id: p2_b_3c
+  form_item: Part 2, Item 3.c
+  label: 'Section B: card mutilated'
+  part: 2
+  pdf_field: form1[0].#subform[2].P2_checkbox3[1]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: mutilated
+  applies_when: *id004
+  not_applicable_reason: Section B is only for conditional permanent residents (Instructions p.6)
+  read_only_ok: Section B boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.c is selected
+- id: p2_b_3d
+  form_item: Part 2, Item 3.d
+  label: 'Section B: incorrect data (DHS error)'
+  part: 2
+  pdf_field: form1[0].#subform[2].P2_checkbox3[2]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: dhs_error
+  applies_when: *id004
+  not_applicable_reason: Section B is only for conditional permanent residents (Instructions p.6)
+  read_only_ok: Section B boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.c is selected
+- id: p2_b_3e
+  form_item: Part 2, Item 3.e
+  label: 'Section B: name/biographic info legally changed'
+  part: 2
+  pdf_field: form1[0].#subform[2].P2_checkbox3[3]
+  kind: checkbox
+  derive:
+    key: application_reason
+    equals: name_changed
+  applies_when: *id004
+  not_applicable_reason: Section B is only for conditional permanent residents (Instructions p.6)
+  read_only_ok: Section B boxes are locked in the AcroForm layer and unlocked by the form's XFA script once Part 2, Item 1.c is selected
+- id: p3_location_applied
+  form_item: Part 3, Item 1
+  label: Location applied for immigrant visa / adjustment
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line1_LocationAppliedVisa[0]
+  kind: text
+  source: location_applied
+- id: p3_location_issued
+  form_item: Part 3, Item 2
+  label: Location visa issued / status granted
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line2_LocationIssuedVisa[0]
+  kind: text
+  source: location_issued
+- id: p3_destination
+  form_item: Part 3, Item 3.a
+  label: Destination in U.S. at admission
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line3a_Destination[0]
+  kind: text
+  source: destination_in_us
+- id: p3_port
+  form_item: Part 3, Item 3.a.1
+  label: Port of entry (city and state)
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line3a1_CityandState[0]
+  kind: text
+  source: port_of_entry
+- id: p3_item4_no
+  form_item: Part 3, Item 4
+  label: 'Ever in exclusion/deportation/removal proceedings: No'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox4[0]
+  kind: checkbox
+  derive:
+    key: ever_in_removal_proceedings
+    equals: false
+- id: p3_item4_yes
+  form_item: Part 3, Item 4
+  label: 'Ever in exclusion/deportation/removal proceedings: Yes'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox4[1]
+  kind: checkbox
+  derive:
+    key: ever_in_removal_proceedings
+    equals: true
+  review: A "Yes" needs a detailed explanation in Part 8 (Instructions p.8), written by a human
+- id: p3_item5_no
+  form_item: Part 3, Item 5
+  label: 'Filed I-407 / found to have abandoned status: No'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox5[0]
+  kind: checkbox
+  derive:
+    key: filed_i407_or_abandoned
+    equals: false
+- id: p3_item5_yes
+  form_item: Part 3, Item 5
+  label: 'Filed I-407 / found to have abandoned status: Yes'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox5[1]
+  kind: checkbox
+  derive:
+    key: filed_i407_or_abandoned
+    equals: true
+  review: A "Yes" needs a detailed explanation in Part 8 (Instructions p.8), written by a human
+- id: p3_ethnicity_not
+  form_item: Part 3, Item 6
+  label: 'Ethnicity: Not Hispanic or Latino'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox6[0]
+  kind: checkbox
+  derive:
+    key: ethnicity
+    equals: Not Hispanic or Latino
+- id: p3_ethnicity_hisp
+  form_item: Part 3, Item 6
+  label: 'Ethnicity: Hispanic or Latino'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox6[1]
+  kind: checkbox
+  derive:
+    key: ethnicity
+    equals: Hispanic or Latino
+- id: p3_race_white
+  form_item: Part 3, Item 7
+  label: 'Race: White'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox7_White[0]
+  kind: checkbox
+  derive:
+    key: race
+    contains: White
+- id: p3_race_asian
+  form_item: Part 3, Item 7
+  label: 'Race: Asian'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox7_Asian[0]
+  kind: checkbox
+  derive:
+    key: race
+    contains: Asian
+- id: p3_race_black
+  form_item: Part 3, Item 7
+  label: 'Race: Black or African American'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox7_Black[0]
+  kind: checkbox
+  derive:
+    key: race
+    contains: Black or African American
+- id: p3_race_indian
+  form_item: Part 3, Item 7
+  label: 'Race: American Indian or Alaska Native'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox7_Indian[0]
+  kind: checkbox
+  derive:
+    key: race
+    contains: American Indian or Alaska Native
+- id: p3_race_hawaiian
+  form_item: Part 3, Item 7
+  label: 'Race: Native Hawaiian or Other Pacific Islander'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox7_Hawaiian[0]
+  kind: checkbox
+  derive:
+    key: race
+    contains: Native Hawaiian or Other Pacific Islander
+- id: p3_height_ft
+  form_item: Part 3, Item 8
+  label: Height (feet)
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line8_HeightFeet[0]
+  kind: choice
+  source: height_feet
+  transform: int_string
+- id: p3_height_in
+  form_item: Part 3, Item 8
+  label: Height (inches)
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line8_HeightInches[0]
+  kind: choice
+  source: height_inches
+  transform: int_string
+- id: p3_weight_1
+  form_item: Part 3, Item 9
+  label: Weight (pounds), digit 1 of 3
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line9_HeightInches1[0]
+  kind: text
+  source: weight_lbs
+  transform: weight_digit_1
+- id: p3_weight_2
+  form_item: Part 3, Item 9
+  label: Weight (pounds), digit 2 of 3
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line9_HeightInches2[0]
+  kind: text
+  source: weight_lbs
+  transform: weight_digit_2
+- id: p3_weight_3
+  form_item: Part 3, Item 9
+  label: Weight (pounds), digit 3 of 3
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_Line9_HeightInches3[0]
+  kind: text
+  source: weight_lbs
+  transform: weight_digit_3
+- id: p3_eye_blu
+  form_item: Part 3, Item 10
+  label: 'Eye color: Blue'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[0]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Blue
+- id: p3_eye_grn
+  form_item: Part 3, Item 10
+  label: 'Eye color: Green'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[1]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Green
+- id: p3_eye_haz
+  form_item: Part 3, Item 10
+  label: 'Eye color: Hazel'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[2]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Hazel
+- id: p3_eye_pnk
+  form_item: Part 3, Item 10
+  label: 'Eye color: Pink'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[3]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Pink
+- id: p3_eye_mar
+  form_item: Part 3, Item 10
+  label: 'Eye color: Maroon'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[4]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Maroon
+- id: p3_eye_bro
+  form_item: Part 3, Item 10
+  label: 'Eye color: Brown'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[5]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Brown
+- id: p3_eye_blk
+  form_item: Part 3, Item 10
+  label: 'Eye color: Black'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[6]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Black
+- id: p3_eye_unk
+  form_item: Part 3, Item 10
+  label: 'Eye color: Unknown/Other'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[7]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Unknown/Other
+- id: p3_eye_gry
+  form_item: Part 3, Item 10
+  label: 'Eye color: Gray'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox10[8]
+  kind: checkbox
+  derive:
+    key: eye_color
+    equals: Gray
+- id: p3_hair_bal
+  form_item: Part 3, Item 11
+  label: 'Hair color: Bald'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[0]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: Bald
+- id: p3_hair_bln
+  form_item: Part 3, Item 11
+  label: 'Hair color: Blond'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[1]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: Blond
+- id: p3_hair_gry
+  form_item: Part 3, Item 11
+  label: 'Hair color: Gray'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[2]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: Gray
+- id: p3_hair_sdy
+  form_item: Part 3, Item 11
+  label: 'Hair color: Sandy'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[3]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: Sandy
+- id: p3_hair_unk
+  form_item: Part 3, Item 11
+  label: 'Hair color: Unknown/Other'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[4]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: Unknown/Other
+- id: p3_hair_whi
+  form_item: Part 3, Item 11
+  label: 'Hair color: White'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[5]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: White
+- id: p3_hair_red
+  form_item: Part 3, Item 11
+  label: 'Hair color: Red'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[6]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: Red
+- id: p3_hair_bro
+  form_item: Part 3, Item 11
+  label: 'Hair color: Brown'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[7]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: Brown
+- id: p3_hair_blk
+  form_item: Part 3, Item 11
+  label: 'Hair color: Black'
+  part: 3
+  pdf_field: form1[0].#subform[2].P3_checkbox11[8]
+  kind: checkbox
+  derive:
+    key: hair_color
+    equals: Black
+- id: p4_accommodation_no
+  form_item: Part 4, Item 1
+  label: 'Requesting accommodation: No'
+  part: 4
+  pdf_field: form1[0].#subform[2].P4_checkbox1[0]
+  kind: checkbox
+  derive:
+    key: accommodation_requested
+    equals: false
+- id: p4_accommodation_yes
+  form_item: Part 4, Item 1
+  label: 'Requesting accommodation: Yes'
+  part: 4
+  pdf_field: form1[0].#subform[2].P4_checkbox1[1]
+  kind: checkbox
+  derive:
+    key: accommodation_requested
+    equals: true
+- id: p4_1a_box
+  form_item: Part 4, Item 1.a
+  label: Accommodation type 1.a
+  part: 4
+  pdf_field: form1[0].#subform[2].P4_checkbox1a[0]
+  kind: checkbox
+  human_required: The applicant chooses and describes the accommodation; the demo intake does not collect it
+  applies_when: &id005
+    key: accommodation_requested
+    equals: true
+  not_applicable_reason: No accommodation requested
+- id: p4_1a_text
+  form_item: Part 4, Item 1.a
+  label: Accommodation description 1.a
+  part: 4
+  pdf_field: form1[0].#subform[2].P4_Line1a_AccomodationRequested[0]
+  kind: text
+  human_required: The applicant chooses and describes the accommodation; the demo intake does not collect it
+  applies_when: *id005
+  not_applicable_reason: No accommodation requested
+- id: p4_1b_box
+  form_item: Part 4, Item 1.b
+  label: Accommodation type 1.b
+  part: 4
+  pdf_field: form1[0].#subform[3].P4_checkbox1b[0]
+  kind: checkbox
+  human_required: The applicant chooses and describes the accommodation; the demo intake does not collect it
+  applies_when: *id005
+  not_applicable_reason: No accommodation requested
+- id: p4_1b_text
+  form_item: Part 4, Item 1.b
+  label: Accommodation description 1.b
+  part: 4
+  pdf_field: form1[0].#subform[3].P4_Line1b_AccomodationRequested[0]
+  kind: text
+  human_required: The applicant chooses and describes the accommodation; the demo intake does not collect it
+  applies_when: *id005
+  not_applicable_reason: No accommodation requested
+- id: p4_1c_box
+  form_item: Part 4, Item 1.c
+  label: Accommodation type 1.c
+  part: 4
+  pdf_field: form1[0].#subform[3].P4_checkbox1c[0]
+  kind: checkbox
+  human_required: The applicant chooses and describes the accommodation; the demo intake does not collect it
+  applies_when: *id005
+  not_applicable_reason: No accommodation requested
+- id: p4_1c_text
+  form_item: Part 4, Item 1.c
+  label: Accommodation description 1.c
+  part: 4
+  pdf_field: form1[0].#subform[3].P4_Line1c_AccomodationRequested[0]
+  kind: text
+  human_required: The applicant chooses and describes the accommodation; the demo intake does not collect it
+  applies_when: *id005
+  not_applicable_reason: No accommodation requested
+- id: p5_reads_english
+  form_item: Part 5, Item 1.a
+  label: Applicant reads and understands English
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Checkbox1a[0]
+  kind: checkbox
+  derive:
+    key: reads_english
+    equals: true
+- id: p5_interpreter
+  form_item: Part 5, Item 1.b
+  label: Read to applicant by interpreter
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Checkbox1b[0]
+  kind: checkbox
+  derive:
+    key: interpreter_used
+    equals: true
+- id: p5_language
+  form_item: Part 5, Item 1.b
+  label: Interpreter language
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Line1b_Language[0]
+  kind: text
+  source: interpreter_language
+  required: true
+  applies_when: &id006
+    key: interpreter_used
+    equals: true
+  not_applicable_reason: No interpreter used
+  read_only_ok: Locked in the AcroForm layer; the form's XFA script unlocks it when the related box is selected (Item 1.b)
+- id: p5_preparer
+  form_item: Part 5, Item 2
+  label: Prepared by a preparer
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Checkbox2[0]
+  kind: checkbox
+  derive:
+    key: preparer_used
+    equals: true
+- id: p5_preparer_name
+  form_item: Part 5, Item 2
+  label: Preparer name (family name)
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Line2_NameofRepresentative[0]
+  kind: text
+  source: preparer_family_name
+  required: true
+  applies_when: &id007
+    key: preparer_used
+    equals: true
+  not_applicable_reason: No preparer used
+  read_only_ok: Locked in the AcroForm layer; the form's XFA script unlocks it when the related box is selected (Item 2)
+- id: p5_day_phone
+  form_item: Part 5, Item 3
+  label: Daytime Telephone
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Line3_DaytimePhoneNumber[0]
+  kind: text
+  source: daytime_phone
+  transform: phone_digits
+- id: p5_mobile
+  form_item: Part 5, Item 4
+  label: Mobile Telephone
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Line4_MobilePhoneNumber[0]
+  kind: text
+  source: mobile_phone
+  transform: phone_digits
+- id: p5_email
+  form_item: Part 5, Item 5
+  label: Email Address
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Line5_EmailAddress[0]
+  kind: text
+  source: email
+- id: p5_signature
+  form_item: Part 5, Item 6.a
+  label: Applicant's Signature
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Line6a_SignatureofApplicant[0]
+  kind: signature
+  human_required: The applicant must sign by hand; a typed or stamped name is not accepted (Instructions pp.1, 8)
+- id: p5_signature_date
+  form_item: Part 5, Item 6.b
+  label: Date of Signature
+  part: 5
+  pdf_field: form1[0].#subform[3].P5_Line6b_DateofSignature[0]
+  kind: text
+  human_required: Dated by the applicant at the moment of signing
+- id: p6_family
+  form_item: Part 6, Item 1.a
+  label: Interpreter's Family Name
+  part: 6
+  pdf_field: form1[0].#subform[4].P6_Line1a_InterpretersFamilyName[0]
+  kind: text
+  source: interpreter_family_name
+  required: true
+  applies_when: *id006
+  not_applicable_reason: No interpreter used
+- id: p6_given
+  form_item: Part 6, Item 1.b
+  label: Interpreter's Given Name
+  part: 6
+  pdf_field: form1[0].#subform[4].P6_Line1b_InterpretersGivenName[0]
+  kind: text
+  source: interpreter_given_name
+  required: true
+  applies_when: *id006
+  not_applicable_reason: No interpreter used
+- id: p6_org
+  form_item: Part 6, Item 2
+  label: Interpreter's Business or Organization
+  part: 6
+  pdf_field: form1[0].#subform[4].P6_Line2_NameofBusinessor[0]
+  kind: text
+  source: interpreter_org
+  applies_when: *id006
+  not_applicable_reason: No interpreter used
+- id: p6_language
+  form_item: Part 6, Interpreter's Certification
+  label: Language of interpretation
+  part: 6
+  pdf_field: form1[0].#subform[4].P6_Language[0]
+  kind: text
+  source: interpreter_language
+  required: true
+  applies_when: *id006
+  not_applicable_reason: No interpreter used
+- id: p6_signature
+  form_item: Part 6, Item 7.a
+  label: Interpreter's Signature
+  part: 6
+  pdf_field: form1[0].#subform[4].P6_Line6a_Signature[0]
+  kind: signature
+  human_required: The interpreter must sign and certify personally
+  applies_when: *id006
+  not_applicable_reason: No interpreter used
+- id: p6_signature_date
+  form_item: Part 6, Item 7.b
+  label: Interpreter's Date of Signature
+  part: 6
+  pdf_field: form1[0].#subform[4].P6_Line6b_DateofSignature[0]
+  kind: text
+  human_required: Dated by the interpreter when signing
+  applies_when: *id006
+  not_applicable_reason: No interpreter used
+- id: p7_family
+  form_item: Part 7, Item 1.a
+  label: Preparer's Family Name
+  part: 7
+  pdf_field: form1[0].#subform[4].P7_Line1a_FamilyName[0]
+  kind: text
+  source: preparer_family_name
+  required: true
+  applies_when: *id007
+  not_applicable_reason: No preparer used
+- id: p7_given
+  form_item: Part 7, Item 1.b
+  label: Preparer's Given Name
+  part: 7
+  pdf_field: form1[0].#subform[4].P7_Line1b_PreparersGivenName[0]
+  kind: text
+  source: preparer_given_name
+  required: true
+  applies_when: *id007
+  not_applicable_reason: No preparer used
+- id: p7_statement_0
+  form_item: Part 7, Item 7.a
+  label: 'Preparer''s statement: not an attorney or accredited representative'
+  part: 7
+  pdf_field: form1[0].#subform[5].P7_checkbox7[0]
+  kind: checkbox
+  human_required: The preparer's own declaration; only the preparer may select it
+  applies_when: *id007
+  not_applicable_reason: No preparer used
+- id: p7_statement_1
+  form_item: Part 7, Item 7.b
+  label: 'Preparer''s statement: attorney or accredited representative'
+  part: 7
+  pdf_field: form1[0].#subform[5].P7_checkbox7[1]
+  kind: checkbox
+  human_required: The preparer's own declaration; only the preparer may select it
+  applies_when: *id007
+  not_applicable_reason: No preparer used
+- id: p7_statement_2
+  form_item: Part 7, Item 7.b
+  label: 'Preparer''s statement: representation extends beyond preparation'
+  part: 7
+  pdf_field: form1[0].#subform[5].P7_checkbox7Extend[0]
+  kind: checkbox
+  human_required: The preparer's own declaration; only the preparer may select it
+  applies_when: *id007
+  not_applicable_reason: No preparer used
+- id: p7_statement_3
+  form_item: Part 7, Item 7.b
+  label: 'Preparer''s statement: representation does not extend beyond preparation'
+  part: 7
+  pdf_field: form1[0].#subform[5].P7_checkbox7Extend[1]
+  kind: checkbox
+  human_required: The preparer's own declaration; only the preparer may select it
+  applies_when: *id007
+  not_applicable_reason: No preparer used
+- id: p7_signature
+  form_item: Part 7, Item 8.a
+  label: Preparer's Signature
+  part: 7
+  pdf_field: form1[0].#subform[5].P7_Line8a_SignatureofPreparer[0]
+  kind: signature
+  human_required: The preparer must sign and certify personally
+  applies_when: *id007
+  not_applicable_reason: No preparer used
+- id: p7_signature_date
+  form_item: Part 7, Item 8.b
+  label: Preparer's Date of Signature
+  part: 7
+  pdf_field: form1[0].#subform[5].P7_Line8b_DateofSignature[0]
+  kind: text
+  human_required: Dated by the preparer when signing
+  applies_when: *id007
+  not_applicable_reason: No preparer used
+- id: p8_hdr_a_number
+  form_item: Part 8 header (Item 2)
+  label: A-Number (Part 8 header)
+  part: 8
+  pdf_field: form1[0].#subform[6].#area[3].P1_Line1_AlienNumber[1]
+  kind: text
+  source: a_number
+  transform: a_number_digits
+  read_only_ok: Read-only header that the form's XFA script pre-populates from Part 1; filled here so the AcroForm layer matches
+- id: p8_hdr_family_name
+  form_item: Part 8 header (Item 1.a)
+  label: Family Name (Part 8 header)
+  part: 8
+  pdf_field: form1[0].#subform[6].P1_Line3a_FamilyName[1]
+  kind: text
+  source: family_name
+  read_only_ok: Read-only header that the form's XFA script pre-populates from Part 1; filled here so the AcroForm layer matches
+- id: p8_hdr_given_name
+  form_item: Part 8 header (Item 1.b)
+  label: Given Name (Part 8 header)
+  part: 8
+  pdf_field: form1[0].#subform[6].P1_Line3b_GivenName[1]
+  kind: text
+  source: given_name
+  read_only_ok: Read-only header that the form's XFA script pre-populates from Part 1; filled here so the AcroForm layer matches
+- id: p8_hdr_middle_name
+  form_item: Part 8 header (Item 1.c)
+  label: Middle Name (Part 8 header)
+  part: 8
+  pdf_field: form1[0].#subform[6].P1_Line3c_MiddleName[1]
+  kind: text
+  source: middle_name
+  read_only_ok: Read-only header that the form's XFA script pre-populates from Part 1; filled here so the AcroForm layer matches
+coverage:
+  unsupported:
+  - pdf_field: form1[0].#pageSet[0].Page1[0].PDF417BarCode1[0]
+    reason: 2D barcode computed by Adobe XFA scripts from the entered data; FormPilot does not generate it
+  - pdf_field: form1[0].#pageSet[0].Page1[1].PDF417BarCode1[0]
+    reason: 2D barcode computed by Adobe XFA scripts from the entered data; FormPilot does not generate it
+  - pdf_field: form1[0].#pageSet[0].Page1[2].PDF417BarCode1[0]
+    reason: 2D barcode computed by Adobe XFA scripts from the entered data; FormPilot does not generate it
+  - pdf_field: form1[0].#pageSet[0].Page1[3].PDF417BarCode1[0]
+    reason: 2D barcode computed by Adobe XFA scripts from the entered data; FormPilot does not generate it
+  - pdf_field: form1[0].#pageSet[0].Page1[4].PDF417BarCode1[0]
+    reason: 2D barcode computed by Adobe XFA scripts from the entered data; FormPilot does not generate it
+  - pdf_field: form1[0].#pageSet[0].Page1[5].PDF417BarCode1[0]
+    reason: 2D barcode computed by Adobe XFA scripts from the entered data; FormPilot does not generate it
+  - pdf_field: form1[0].#pageSet[0].Page1[6].PDF417BarCode1[0]
+    reason: 2D barcode computed by Adobe XFA scripts from the entered data; FormPilot does not generate it
+  - pdf_field: form1[0].#subform[1].P2_Line2h1_CityandState[0]
+    reason: Reasons 2.h.1 / 2.h.2 / 2.i (commuter status changes, automatic conversion) are not supported by the demo intake
+  - pdf_field: form1[0].#subform[1].P2_checkbox2[10]
+    reason: Reasons 2.h.1 / 2.h.2 / 2.i (commuter status changes, automatic conversion) are not supported by the demo intake
+  - pdf_field: form1[0].#subform[1].P2_checkbox2[11]
+    reason: Reasons 2.h.1 / 2.h.2 / 2.i (commuter status changes, automatic conversion) are not supported by the demo intake
+  - pdf_field: form1[0].#subform[1].P2_checkbox2[9]
+    reason: Reasons 2.h.1 / 2.h.2 / 2.i (commuter status changes, automatic conversion) are not supported by the demo intake
+  - pdf_field: form1[0].#subform[4].P6_Line3a_StreetNumberName[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line3b_AptSteFlrNumber[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line3c_CityTown[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line3d_State[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line3e_ZipCode[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line3f_Province[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line3g_PostalCode[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line3h_Country[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line4_InterpretersDaytimePhoneNumber[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line4_InterpretersDaytimePhoneNumber[1]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_Line5_InterpretersEmailAddress[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_checkbox3b_Unit[0]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_checkbox3b_Unit[1]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P6_checkbox3b_Unit[2]
+    reason: Interpreter's address and contact details are not collected by the demo intake; the interpreter completes them
+  - pdf_field: form1[0].#subform[4].P7_Line2_NameofBusinessor[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line3a_StreetNumberName[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line3b_AptSteFlrNumber[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line3c_CityTown[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line3d_State[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line3e_ZipCode[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line3f_Province[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line3g_PostalCode[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line3h_Country[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line4_PreparersDaytimePhoneNumber[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line5_PreparersFaxNumber[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_Line6_PreparersEmailAddress[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_checkbox3b_Unit[0]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_checkbox3b_Unit[1]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  - pdf_field: form1[0].#subform[4].P7_checkbox3b_Unit[2]
+    reason: Preparer's business, address and contact details are not collected by the demo intake; the preparer completes them
+  not_applicable:
+  - pdf_field: form1[0].#subform[0].P1_Line6g_Province[0]
+    reason: Foreign-address field; demo accepts U.S. addresses only (R-ADDR-US)
+  - pdf_field: form1[0].#subform[0].P1_Line6h_PostalCode[0]
+    reason: Foreign-address field; demo accepts U.S. addresses only (R-ADDR-US)
+  - pdf_field: form1[0].#subform[0].P1_Line7f_Province[0]
+    reason: Foreign-address field; demo accepts U.S. addresses only (R-ADDR-US)
+  - pdf_field: form1[0].#subform[0].P1_Line7g_PostalCode[0]
+    reason: Foreign-address field; demo accepts U.S. addresses only (R-ADDR-US)
+  - pdf_field: form1[0].#subform[0].P1_checkbox4[2]
+    reason: '''Not applicable - never received previous card'': Instructions p.3 direct applicants who never received a card to answer
+      ''No''; the demo follows the Instructions and leaves this box clear'
+  - pdf_field: form1[0].#subform[6].P8_Line3a_PageNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line3b_PartNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line3c_ItemNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line3d_AdditionalInfo[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line4a_PageNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line4b_PartNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line4c_ItemNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line4d_AdditionalInfo[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5a_PageNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5a_PageNumber[1]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5a_PageNumber[2]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5b_PartNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5b_PartNumber[1]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5b_PartNumber[2]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5c_ItemNumber[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5c_ItemNumber[1]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5c_ItemNumber[2]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5d_AdditionalInfo[0]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5d_AdditionalInfo[1]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers
+  - pdf_field: form1[0].#subform[6].P8_Line5d_AdditionalInfo[2]
+    reason: Part 8 continuation text is written by a human when needed (e.g. explanations for Part 3, Items 4-5 = Yes); FormPilot never
+      generates narrative answers

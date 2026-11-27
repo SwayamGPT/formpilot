@@ -32,8 +32,8 @@ from formpilot.models import (
 )
 from formpilot.redact import maybe_mask
 
-INSTRUCTIONS = "Form I-90 Instructions"
-UNVERIFIED = " (drafted from the published instructions; re-verify against the current edition)"
+#: All eligibility citations were checked against forms/i-90instr.pdf (edition 01/20/25, sha256 86904a56f7c9…).
+INSTRUCTIONS = "Form I-90 Instructions (ed. 01/20/25)"
 
 
 @dataclass(frozen=True)
@@ -53,15 +53,16 @@ class FieldRule:
     check: Callable[[Scalar, Context], str | None]  # returns failure message or None
     expected: str
     action: str
+    cap: Severity | None = None  # never report worse than this, whatever the key's configured severity
 
 
 FIELD_RULES: dict[str, FieldRule] = {}
 
 
-def field_rule(name: str, category: Category, expected: str, action: str) -> Callable[
+def field_rule(name: str, category: Category, expected: str, action: str, cap: Severity | None = None) -> Callable[
         [Callable[[Scalar, Context], str | None]], Callable[[Scalar, Context], str | None]]:
     def deco(fn: Callable[[Scalar, Context], str | None]) -> Callable[[Scalar, Context], str | None]:
-        FIELD_RULES[name] = FieldRule(name, category, fn, expected, action)
+        FIELD_RULES[name] = FieldRule(name, category, fn, expected, action, cap)
         return fn
     return deco
 
@@ -146,11 +147,12 @@ def _email(v: Scalar, ctx: Context) -> str | None:
     return None if re.fullmatch(r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}", str(v)) else "Email address format is invalid"
 
 
-@field_rule("class_of_admission", Category.STRUCTURAL, "1-4 character code, e.g. IR1, F21, CR1",
-            "Copy the class of admission code from the card")
+@field_rule("class_of_admission", Category.STRUCTURAL,
+            "The three-character code on the card, typically one or two letters followed by a number, e.g. IR2 "
+            "(Instructions p.4)", "Copy the class of admission code from the card")
 def _coa(v: Scalar, ctx: Context) -> str | None:
-    return None if re.fullmatch(r"[A-Z]{1,3}\d{0,2}", str(v).strip().upper()) and len(str(v).strip()) <= 4 else \
-        "Class of admission code format is invalid"
+    return None if re.fullmatch(r"[A-Z0-9]{3}", str(v).strip().upper()) else \
+        "Class of admission must be the three-character code printed on the card"
 
 
 @field_rule("date_of_birth", Category.SEMANTIC, "A real past date, applicant younger than 120",
@@ -180,9 +182,12 @@ def _hi(v: Scalar, ctx: Context) -> str | None:
     return None if isinstance(v, int) and 0 <= v <= 11 else "Height (inches) must be 0–11"
 
 
-@field_rule("weight", Category.SEMANTIC, "30 to 700 pounds", "Check the weight")
+@field_rule("weight", Category.SEMANTIC, "30 to 699 pounds; otherwise the form takes \"000\" (Instructions p.8)",
+            "Confirm the weight; values outside 30-699 are entered as 000 as the Instructions direct",
+            cap=Severity.WARNING)
 def _w(v: Scalar, ctx: Context) -> str | None:
-    return None if isinstance(v, int) and 30 <= v <= 700 else "Weight is outside 30–700 lbs"
+    return None if isinstance(v, int) and 30 <= v <= 699 else \
+        "Weight is outside 30-699 lbs, so it will be entered as \"000\" as the Instructions direct"
 
 
 # --------------------------------------------------------------------------- helpers
@@ -306,80 +311,138 @@ def _admission(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
 
 
 # ---- eligibility (flags for attorney review; never determinations)
+# Every rule below was checked against the Form I-90 Instructions, edition 01/20/25 (forms/i-90instr.pdf).
 
 SECTION_B_REASONS = {"lost_stolen_destroyed", "never_received", "mutilated", "dhs_error", "name_changed"}
 
 
+def _days(a: dt.date, b: dt.date) -> int:
+    return (b - a).days
+
+
+def _birthday(dob: dt.date, years: int) -> dt.date:
+    try:
+        return dob.replace(year=dob.year + years)
+    except ValueError:  # 29 February
+        return dob.replace(year=dob.year + years, day=28)
+
+
 @profile_rule(
     "conditional_resident_reason", Category.ELIGIBILITY,
-    "Conditional residents may only use the Section B reasons (lost/stolen/destroyed, never received, "
-    "mutilated, DHS error, name change). An expiring 2-year card is flagged: removal of conditions is "
-    "generally Form I-751/I-829. Error; never forceable.")
+    "Conditional residents must use Section B, whose only reasons are lost/stolen/destroyed, never received, "
+    "mutilated, DHS error and name change. Any other reason is flagged (error, never forceable).")
 def _conditional(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     status, reason = p.val("residence_status"), p.val("application_reason")
     if status == "CONDITIONAL" and reason is not None and reason not in SECTION_B_REASONS:
         return [_res("conditional_resident_reason", Category.ELIGIBILITY, Severity.ERROR,
-                     f"Reason '{reason}' is not one of the reasons available to conditional permanent residents on "
-                     "Form I-90. An expiring 2-year card is generally addressed by removing conditions "
-                     "(Form I-751 or I-829), not by Form I-90. Flag for attorney review.",
+                     f"Reason '{reason}' is not available to conditional permanent residents: Section B lists only "
+                     "lost/stolen/destroyed, never received, mutilated, DHS error and name change. An expiring "
+                     "2-year card is handled by a petition to remove conditions (Form I-751 or I-829), not by "
+                     "Form I-90. Flag for attorney review.",
                      p, ["residence_status", "application_reason"], ctx, show_value_key="application_reason",
                      expected=f"One of: {', '.join(sorted(SECTION_B_REASONS))}",
                      action="Attorney to confirm the correct filing before any form is prepared",
-                     citation=f"{INSTRUCTIONS}: application type for conditional residents{UNVERIFIED}")]
+                     citation=f"{INSTRUCTIONS}, p.1 (purpose; conditional residents) and pp.4, 6 (Sections A and B)")]
+    return []
+
+
+@profile_rule(
+    "conditional_card_within_90_days", Category.ELIGIBILITY,
+    "Conditional residents may not use Form I-90, for any reason, to replace a card that is expired or will "
+    "expire within 90 days (error, never forceable).")
+def _conditional_90(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
+    exp = _as_date(p.val("card_expiration_date"))
+    if p.val("residence_status") != "CONDITIONAL" or exp is None:
+        return []
+    if _days(ctx.today, exp) <= 90:
+        state = "has expired" if exp < ctx.today else f"expires in {_days(ctx.today, exp)} days"
+        return [_res("conditional_card_within_90_days", Category.ELIGIBILITY, Severity.ERROR,
+                     f"The conditional resident card {state}. Conditional residents may not use Form I-90 for any "
+                     "reason when the card is expired or will expire within 90 days; the petition to remove "
+                     "conditions (Form I-751 or I-829) applies instead. Flag for attorney review.",
+                     p, ["residence_status", "card_expiration_date"], ctx, show_value_key="card_expiration_date",
+                     expected="Card expiring more than 90 days from the validation date",
+                     action="Attorney to confirm the correct filing",
+                     citation=f"{INSTRUCTIONS}, p.1 (What Is the Purpose of Form I-90?)")]
     return []
 
 
 @profile_rule(
     "turned_14_age", Category.ELIGIBILITY,
-    "Reason 'reached 14th birthday': error if under 14, warning if older than 14 (filing window to be "
-    "confirmed by an attorney).")
+    "Reasons 2.g.1/2.g.2 need the 14th birthday within the previous 30 days and an unexpired card; which box "
+    "applies depends on whether the card expires after the 16th birthday (derived, not chosen).")
 def _turned_14(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("application_reason") != "turned_14":
         return []
     dob = _as_date(p.val("date_of_birth"))
     if dob is None:
         return []
-    age = _age_on(dob, ctx.today)
-    if age < 14:
-        return [_res("turned_14_age", Category.ELIGIBILITY, Severity.ERROR,
-                     "Reason is 'reached 14th birthday' but the applicant is under 14", p,
-                     ["application_reason", "date_of_birth"], ctx, show_value_key="application_reason",
-                     action="Check the reason and the date of birth",
-                     citation=f"{INSTRUCTIONS}: replacing a card on reaching age 14{UNVERIFIED}")]
-    if age > 14:
-        return [_res("turned_14_age", Category.ELIGIBILITY, Severity.WARNING,
-                     "Reason is 'reached 14th birthday' but the applicant is older than 14; confirm the filing "
-                     "window with an attorney", p, ["application_reason", "date_of_birth"], ctx,
-                     show_value_key="application_reason", action="Attorney review",
-                     citation=f"{INSTRUCTIONS}: replacing a card on reaching age 14{UNVERIFIED}")]
-    return []
+    cite = f"{INSTRUCTIONS}, pp.5-6 (Item Numbers 2.g.1 and 2.g.2)"
+    keys = ["application_reason", "date_of_birth"]
+    since = _days(_birthday(dob, 14), ctx.today)
+    out = []
+    if since < 0:
+        out.append(_res("turned_14_age", Category.ELIGIBILITY, Severity.ERROR,
+                        "Reason is 'reached 14th birthday' but the applicant is not yet 14. The Instructions direct "
+                        "reason 2.j when filing before the 14th birthday.", p, keys, ctx,
+                        show_value_key="application_reason", action="Attorney to confirm the reason", citation=cite))
+    elif since > 30:
+        out.append(_res("turned_14_age", Category.ELIGIBILITY, Severity.ERROR,
+                        f"The 14th birthday was {since} days ago; reasons 2.g.1/2.g.2 require filing within 30 days. "
+                        "The Instructions are inconsistent on the alternative (the 2.g notes say 2.j; the 2.g.1 text "
+                        "says 2.f). Flag for attorney review.", p, keys, ctx, show_value_key="application_reason",
+                        action="Attorney to choose between 2.f and 2.j", citation=cite))
+    exp = _as_date(p.val("card_expiration_date"))
+    if exp is not None and exp < ctx.today:
+        out.append(_res("turned_14_age", Category.ELIGIBILITY, Severity.ERROR,
+                        "The card has expired, so reasons 2.g.1/2.g.2 cannot be used; the Instructions direct "
+                        "reason 2.f.", p, ["application_reason", "card_expiration_date"], ctx,
+                        show_value_key="card_expiration_date", action="Attorney to confirm reason 2.f", citation=cite))
+    return out
 
 
 @profile_rule(
     "expiring_card_window", Category.ELIGIBILITY,
-    "Reason 'expired or expiring': card expiration date required; warning if it is more than 6 months away.")
+    "Reason 'expired or expiring' (2.f) needs the card expiration date, and the card must already be expired or "
+    "expire within six months; otherwise the application may be denied (error).")
 def _expiring(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("application_reason") != "expired_or_expiring":
         return []
+    cite = f"{INSTRUCTIONS}, p.5 (Item Number 2.f)"
     exp = _as_date(p.val("card_expiration_date"))
     if exp is None:
         return [_res("expiring_card_window", Category.ELIGIBILITY, Severity.ERROR,
                      "Reason is 'card expired or expiring' but the card expiration date is missing", p,
                      ["application_reason", "card_expiration_date"], ctx, show_value_key="application_reason",
-                     action="Add the expiration date printed on the card")]
-    if exp > ctx.today + dt.timedelta(days=183):
-        return [_res("expiring_card_window", Category.ELIGIBILITY, Severity.WARNING,
-                     "Card does not expire within the next 6 months; confirm the reason for application", p,
+                     action="Add the expiration date printed on the card", citation=cite)]
+    six_months = ctx.today + dt.timedelta(days=183)
+    if exp > six_months:
+        return [_res("expiring_card_window", Category.ELIGIBILITY, Severity.ERROR,
+                     "The card does not expire within the next six months; the Instructions warn that an application "
+                     "using reason 2.f may then be denied. Flag for attorney review.", p,
                      ["application_reason", "card_expiration_date"], ctx, show_value_key="card_expiration_date",
-                     action="Attorney review",
-                     citation=f"{INSTRUCTIONS}: card expired or will expire within six months{UNVERIFIED}")]
+                     action="Attorney to confirm the reason for application", citation=cite)]
     return []
 
 
 @profile_rule(
+    "never_received_check", Category.ELIGIBILITY,
+    "Reason 'issued but never received' applies only if the card was returned to USCIS as undeliverable; "
+    "otherwise the Instructions direct 'lost, stolen or destroyed' (warning).")
+def _never_received(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
+    if p.val("application_reason") != "never_received":
+        return []
+    return [_res("never_received_check", Category.ELIGIBILITY, Severity.WARNING,
+                 "Use 'never received' only if the card was returned to USCIS as undeliverable (check case status); "
+                 "otherwise the Instructions direct reason 2.a / 3.a (lost, stolen or destroyed).", p,
+                 ["application_reason"], ctx, action="Confirm the card's delivery status before approval",
+                 citation=f"{INSTRUCTIONS}, p.4 (2.b) and p.7 (3.b)")]
+
+
+@profile_rule(
     "name_change_evidence", Category.ELIGIBILITY,
-    "Reason 'name changed' requires Part 1 Item 4 = Yes (error) and a name-change document in the "
-    "evidence set (warning).")
+    "Reason 'name changed' requires Part 1 Item 4 = Yes (error) and legal name-change documents registered with "
+    "the civil authority; a missing name-change document in the evidence set is a warning.")
 def _name_change(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     out = []
     if p.val("application_reason") == "name_changed":
@@ -390,38 +453,43 @@ def _name_change(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
                             action="Make the reason and the name-change answer consistent"))
         if not any(d.type == "name_change_document" for d in p.documents):
             out.append(_res("name_change_evidence", Category.ELIGIBILITY, Severity.WARNING,
-                            "No name-change document is listed in the evidence set", p, ["application_reason"], ctx,
-                            action="Add evidence of the legal name change",
-                            citation=f"{INSTRUCTIONS}: required evidence for a name change{UNVERIFIED}"))
+                            "No name-change document is listed in the evidence set. The Instructions require legal "
+                            "documents showing the change (e.g. a registered marriage certificate or court order).",
+                            p, ["application_reason"], ctx, action="Add evidence of the legal name change",
+                            citation=f"{INSTRUCTIONS}, p.3 (Item 4) and p.5 (2.e) / p.7 (3.e)"))
     return out
 
 
 @profile_rule(
     "abandonment_or_removal", Category.ELIGIBILITY,
-    "Filed I-407 / abandoned status is an error flag for attorney review; past removal proceedings is a warning flag.")
+    "A 'Yes' to Part 3 Item 5 (I-407 / abandoned status) is an error flag and a 'Yes' to Item 4 (removal "
+    "proceedings) a warning flag; either needs a detailed explanation in Part 8, written by a human.")
 def _abandon(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     out = []
+    cite = f"{INSTRUCTIONS}, p.8 (Part 3, Items 4 and 5)"
     if p.val("filed_i407_or_abandoned") is True:
         out.append(_res("abandonment_or_removal", Category.ELIGIBILITY, Severity.ERROR,
-                        "Applicant reports filing Form I-407 or being found to have abandoned status. "
-                        "Flag for attorney review before any filing.", p, ["filed_i407_or_abandoned"], ctx,
-                        action="Attorney review", citation=f"{INSTRUCTIONS}: processing information{UNVERIFIED}"))
+                        "Applicant reports filing Form I-407 or being found to have abandoned status. A detailed "
+                        "explanation is required in Part 8. Flag for attorney review before any filing.", p,
+                        ["filed_i407_or_abandoned"], ctx, action="Attorney review; explanation in Part 8",
+                        citation=cite))
     if p.val("ever_in_removal_proceedings") is True:
         out.append(_res("abandonment_or_removal", Category.ELIGIBILITY, Severity.WARNING,
-                        "Applicant reports exclusion/deportation/removal proceedings. Flag for attorney review.",
-                        p, ["ever_in_removal_proceedings"], ctx, action="Attorney review",
-                        citation=f"{INSTRUCTIONS}: processing information{UNVERIFIED}"))
+                        "Applicant reports exclusion/deportation/removal proceedings. A detailed explanation is "
+                        "required in Part 8. Flag for attorney review.", p, ["ever_in_removal_proceedings"], ctx,
+                        action="Attorney review; explanation in Part 8", citation=cite))
     return out
 
 
 @profile_rule("dhs_error_review", Category.ELIGIBILITY,
-              "DHS-error applications are always flagged for attorney review (warning).")
+              "DHS-error applications need the ORIGINAL incorrect card and proof of the correct data (warning).")
 def _dhs(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
     if p.val("application_reason") == "dhs_error":
         return [_res("dhs_error_review", Category.ELIGIBILITY, Severity.WARNING,
-                     "Card-error (DHS error) applications need the incorrect card and proof of the correct data; "
-                     "confirm with an attorney", p, ["application_reason"], ctx, action="Attorney review",
-                     citation=f"{INSTRUCTIONS}: incorrect data due to DHS error{UNVERIFIED}")]
+                     "Reason 'DHS error' requires attaching the ORIGINAL card with the incorrect data (a copy is not "
+                     "acceptable) plus proof of the correct data. If the error was not caused by DHS, reason 2.e / "
+                     "3.e applies instead.", p, ["application_reason"], ctx, action="Attorney review",
+                     citation=f"{INSTRUCTIONS}, p.5 (2.d) and p.7 (3.d)")]
     return []
 
 
@@ -492,7 +560,10 @@ def run_validation(profile: ClientProfile, records: list[FieldRecord], ctx: Cont
         for name in kv.validators:
             rule = FIELD_RULES[name]
             msg = rule.check(fv.value, ctx)
-            out.append(_res(name, rule.category, Severity(kv.severity) if msg else Severity.PASSED, msg or "ok",
+            sev = Severity(kv.severity)
+            if rule.cap is Severity.WARNING:
+                sev = Severity.WARNING
+            out.append(_res(name, rule.category, sev if msg else Severity.PASSED, msg or "ok",
                             profile, [key], ctx, expected=rule.expected, action=rule.action if msg else None))
     for _name, (_cat, fn) in PROFILE_RULES.items():
         out.extend(fn(profile, ctx))

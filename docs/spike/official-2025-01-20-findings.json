@@ -1,0 +1,418 @@
+{
+  "input": "forms/i-90.pdf",
+  "input_sha256": "fd436062284fd572224509e0e17a795f915734f7e7c0fca8a161d0a9976f83a0",
+  "input_unchanged": true,
+  "strip_xfa": true,
+  "inventory": {
+    "pages": 7,
+    "acroform": true,
+    "xfa": true,
+    "classification": "hybrid AcroForm+XFA",
+    "field_count": 195,
+    "types": {
+      "/Tx": 111,
+      "/Btn": 78,
+      "/Ch": 6
+    },
+    "multi_widget_fields": [],
+    "read_only_fields": [
+      "form1[0].#pageSet[0].Page1[0].PDF417BarCode1[0]",
+      "form1[0].#pageSet[0].Page1[1].PDF417BarCode1[0]",
+      "form1[0].#pageSet[0].Page1[2].PDF417BarCode1[0]",
+      "form1[0].#pageSet[0].Page1[3].PDF417BarCode1[0]",
+      "form1[0].#pageSet[0].Page1[4].PDF417BarCode1[0]",
+      "form1[0].#pageSet[0].Page1[5].PDF417BarCode1[0]",
+      "form1[0].#pageSet[0].Page1[6].PDF417BarCode1[0]",
+      "form1[0].#subform[0].P1_Line5a_FamilyName[0]",
+      "form1[0].#subform[0].P1_Line5b_GivenName[0]",
+      "form1[0].#subform[0].P1_Line5c_MiddleName[0]",
+      "form1[0].#subform[0].P1_Line6c_AptSteFlrNumber[0]",
+      "form1[0].#subform[0].P1_Line7b_AptSteFlrNumber[0]",
+      "form1[0].#subform[1].P2_Line2h1_CityandState[0]",
+      "form1[0].#subform[1].P2_checkbox2[0]",
+      "form1[0].#subform[1].P2_checkbox2[10]",
+      "form1[0].#subform[1].P2_checkbox2[11]",
+      "form1[0].#subform[1].P2_checkbox2[1]",
+      "form1[0].#subform[1].P2_checkbox2[2]",
+      "form1[0].#subform[1].P2_checkbox2[3]",
+      "form1[0].#subform[1].P2_checkbox2[4]",
+      "form1[0].#subform[1].P2_checkbox2[5]",
+      "form1[0].#subform[1].P2_checkbox2[6]",
+      "form1[0].#subform[1].P2_checkbox2[7]",
+      "form1[0].#subform[1].P2_checkbox2[8]",
+      "form1[0].#subform[1].P2_checkbox2[9]",
+      "form1[0].#subform[2].P2_checkbox3[0]",
+      "form1[0].#subform[2].P2_checkbox3[1]",
+      "form1[0].#subform[2].P2_checkbox3[2]",
+      "form1[0].#subform[2].P2_checkbox3[3]",
+      "form1[0].#subform[2].P2_checkbox3[4]",
+      "form1[0].#subform[2].P4_Line1a_AccomodationRequested[0]",
+      "form1[0].#subform[2].P4_checkbox1a[0]",
+      "form1[0].#subform[3].P4_Line1b_AccomodationRequested[0]",
+      "form1[0].#subform[3].P4_Line1c_AccomodationRequested[0]",
+      "form1[0].#subform[3].P4_checkbox1b[0]",
+      "form1[0].#subform[3].P4_checkbox1c[0]",
+      "form1[0].#subform[3].P5_Line1b_Language[0]",
+      "form1[0].#subform[3].P5_Line2_NameofRepresentative[0]",
+      "form1[0].#subform[3].P5_Line6a_SignatureofApplicant[0]",
+      "form1[0].#subform[4].P6_Line3b_AptSteFlrNumber[0]",
+      "form1[0].#subform[4].P6_Line6a_Signature[0]",
+      "form1[0].#subform[4].P7_Line3b_AptSteFlrNumber[0]",
+      "form1[0].#subform[5].P7_Line8a_SignatureofPreparer[0]",
+      "form1[0].#subform[5].P7_checkbox7Extend[0]",
+      "form1[0].#subform[5].P7_checkbox7Extend[1]",
+      "form1[0].#subform[6].#area[3].P1_Line1_AlienNumber[1]",
+      "form1[0].#subform[6].P1_Line3a_FamilyName[1]",
+      "form1[0].#subform[6].P1_Line3b_GivenName[1]",
+      "form1[0].#subform[6].P1_Line3c_MiddleName[1]"
+    ]
+  },
+  "button_export_values": {
+    "form1[0].#subform[0].P1_checkbox4[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[0].P1_checkbox4[1]": [
+      "/N"
+    ],
+    "form1[0].#subform[0].P1_checkbox4[2]": [
+      "/NA"
+    ],
+    "form1[0].#subform[0].P1_checkbox6c_Unit[0]": [
+      "/ APT "
+    ],
+    "form1[0].#subform[0].P1_checkbox6c_Unit[1]": [
+      "/ STE "
+    ],
+    "form1[0].#subform[0].P1_checkbox6c_Unit[2]": [
+      "/ FLR "
+    ],
+    "form1[0].#subform[0].P1_checkbox7b_Unit[0]": [
+      "/ APT "
+    ],
+    "form1[0].#subform[0].P1_checkbox7b_Unit[1]": [
+      "/ STE "
+    ],
+    "form1[0].#subform[0].P1_checkbox7b_Unit[2]": [
+      "/ FLR "
+    ],
+    "form1[0].#subform[1].P2_checkbox2[0]": [
+      "/2e"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[1]": [
+      "/2f"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[2]": [
+      "/2g1"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[3]": [
+      "/2g2"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[4]": [
+      "/2d"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[5]": [
+      "/2a"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[6]": [
+      "/2b"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[7]": [
+      "/2c"
+    ],
+    "form1[0].#subform[1].P1_Line8_male[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[1].P1_Line8_female[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[1].P2_checkbox1[0]": [
+      "/1a"
+    ],
+    "form1[0].#subform[1].P2_checkbox1[1]": [
+      "/1b"
+    ],
+    "form1[0].#subform[1].P2_checkbox1[2]": [
+      "/1c"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[8]": [
+      "/2j"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[9]": [
+      "/2h2"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[10]": [
+      "/2i"
+    ],
+    "form1[0].#subform[1].P2_checkbox2[11]": [
+      "/2h1"
+    ],
+    "form1[0].#subform[2].P3_checkbox4[0]": [
+      "/N"
+    ],
+    "form1[0].#subform[2].P3_checkbox4[1]": [
+      "/Y"
+    ],
+    "form1[0].#subform[2].P3_checkbox5[0]": [
+      "/N"
+    ],
+    "form1[0].#subform[2].P3_checkbox5[1]": [
+      "/Y"
+    ],
+    "form1[0].#subform[2].P2_checkbox3[0]": [
+      "/3b"
+    ],
+    "form1[0].#subform[2].P2_checkbox3[1]": [
+      "/3c"
+    ],
+    "form1[0].#subform[2].P2_checkbox3[2]": [
+      "/3d"
+    ],
+    "form1[0].#subform[2].P2_checkbox3[3]": [
+      "/3e"
+    ],
+    "form1[0].#subform[2].P2_checkbox3[4]": [
+      "/3a"
+    ],
+    "form1[0].#subform[2].P3_checkbox6[0]": [
+      "/N"
+    ],
+    "form1[0].#subform[2].P3_checkbox6[1]": [
+      "/H"
+    ],
+    "form1[0].#subform[2].P3_checkbox7_Hawaiian[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[2].P3_checkbox7_Indian[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[2].P3_checkbox7_White[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[2].P3_checkbox7_Asian[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[2].P3_checkbox7_Black[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[0]": [
+      "/BLU"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[1]": [
+      "/GRN"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[2]": [
+      "/HAZ"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[3]": [
+      "/PNK"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[4]": [
+      "/MAR"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[5]": [
+      "/BRO"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[6]": [
+      "/BLK"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[7]": [
+      "/UNK"
+    ],
+    "form1[0].#subform[2].P3_checkbox10[8]": [
+      "/GRY"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[0]": [
+      "/BAL"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[1]": [
+      "/BLN"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[2]": [
+      "/GRY"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[3]": [
+      "/SDY"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[4]": [
+      "/UNK"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[5]": [
+      "/WHI"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[6]": [
+      "/RED"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[7]": [
+      "/BRO"
+    ],
+    "form1[0].#subform[2].P3_checkbox11[8]": [
+      "/BLK"
+    ],
+    "form1[0].#subform[2].P4_checkbox1[0]": [
+      "/N"
+    ],
+    "form1[0].#subform[2].P4_checkbox1[1]": [
+      "/Y"
+    ],
+    "form1[0].#subform[2].P4_checkbox1a[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[3].P4_checkbox1b[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[3].P4_checkbox1c[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[3].P5_Checkbox1b[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[3].P5_Checkbox1a[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[3].P5_Checkbox2[0]": [
+      "/Y"
+    ],
+    "form1[0].#subform[4].P6_checkbox3b_Unit[0]": [
+      "/ APT "
+    ],
+    "form1[0].#subform[4].P6_checkbox3b_Unit[1]": [
+      "/ STE "
+    ],
+    "form1[0].#subform[4].P6_checkbox3b_Unit[2]": [
+      "/ FLR "
+    ],
+    "form1[0].#subform[4].P7_checkbox3b_Unit[0]": [
+      "/ APT "
+    ],
+    "form1[0].#subform[4].P7_checkbox3b_Unit[1]": [
+      "/ STE "
+    ],
+    "form1[0].#subform[4].P7_checkbox3b_Unit[2]": [
+      "/ FLR "
+    ],
+    "form1[0].#subform[5].P7_checkbox7[0]": [
+      "/A"
+    ],
+    "form1[0].#subform[5].P7_checkbox7[1]": [
+      "/B"
+    ],
+    "form1[0].#subform[5].P7_checkbox7Extend[0]": [
+      "/E"
+    ],
+    "form1[0].#subform[5].P7_checkbox7Extend[1]": [
+      "/D"
+    ]
+  },
+  "filled_values": {
+    "form1[0].#subform[0].#area[1].P1_Line1_AlienNumber[0]": "Fictitia",
+    "form1[0].#subform[0].P1_checkbox4[0]": "/Y"
+  },
+  "level1_dictionary_readback": {
+    "ok": true,
+    "values": {
+      "form1[0].#subform[0].P1_checkbox4[0]": "/Y",
+      "form1[0].#subform[0].#area[1].P1_Line1_AlienNumber[0]": "Fictitia"
+    }
+  },
+  "level2_appearance_streams": {
+    "ok": true,
+    "per_field": {
+      "form1[0].#subform[0].P1_checkbox4[0]": true,
+      "form1[0].#subform[0].#area[1].P1_Line1_AlienNumber[0]": true
+    }
+  },
+  "level3_visual": {
+    "pdfium": {
+      "pages": [
+        {
+          "page": 1,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 2,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 3,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 4,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 5,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 6,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 7,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        }
+      ],
+      "fields_with_unexpected_result": [],
+      "filled_field_pixels": {
+        "form1[0].#subform[0].P1_checkbox4[0]@p1": 68,
+        "form1[0].#subform[0].#area[1].P1_Line1_AlienNumber[0]@p1": 529
+      },
+      "ok": true
+    },
+    "poppler": {
+      "pages": [
+        {
+          "page": 1,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 2,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 3,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 4,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 5,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 6,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 7,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        }
+      ],
+      "fields_with_unexpected_result": [],
+      "filled_field_pixels": {
+        "form1[0].#subform[0].P1_checkbox4[0]@p1": 68,
+        "form1[0].#subform[0].#area[1].P1_Line1_AlienNumber[0]@p1": 575
+      },
+      "ok": true
+    }
+  },
+  "pypdf": "6.17.0",
+  "pdfium": "156.0.8076.0"
+}

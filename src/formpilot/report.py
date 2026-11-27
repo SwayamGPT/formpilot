@@ -27,6 +27,7 @@ PART_TITLES = {
     5: "Part 5. Applicant's Statement, Contact Information, Signature",
     6: "Part 6. Interpreter",
     7: "Part 7. Preparer",
+    8: "Part 8. Additional Information",
 }
 
 STATE_HELP = {

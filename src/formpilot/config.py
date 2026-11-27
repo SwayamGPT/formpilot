@@ -26,6 +26,7 @@ class FormEdition(BaseModel):
     source: str
     downloaded_at: str | None
     mapping: str
+    instructions: dict[str, str] | None = None
     xfa: Literal["none", "hybrid", "hybrid-simulated", "dynamic"]
     compatibility: str
     notes: str | None = None
@@ -50,7 +51,8 @@ class Manifest(BaseModel):
     def edition(self, form_id: str, edition_id: str | None = None) -> tuple[FormEntry, FormEdition]:
         for f in self.forms:
             if f.id == form_id:
-                eid = edition_id or f.default_edition
+                # FORMPILOT_EDITION lets the test suite pin the synthetic fixture edition
+                eid = edition_id or os.environ.get("FORMPILOT_EDITION") or f.default_edition
                 for e in f.editions:
                     if e.edition_id == eid:
                         return f, e
