@@ -1,0 +1,14 @@
+# Generated outputs never go in git (they contain applicant data, even if fictional)
+out/*
+!out/.gitkeep
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+# local approval signing key
+.formpilot-key

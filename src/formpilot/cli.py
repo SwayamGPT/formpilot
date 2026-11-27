@@ -1,0 +1,240 @@
+"""``formpilot`` command line.
+
+  formpilot validate INTAKE [--evidence DIR]                 print gate + issues (exit 0 ready, 1 review, 2 blocked)
+  formpilot review   INTAKE [--evidence DIR] [--out out]     publish a review bundle (review.json + report.html)
+  formpilot approve  out/review-PKG-…/review.json --by NAME [--ack-warnings] [--force]
+  formpilot fill     out/approvals/APR-….json [--out out]    fill + verify + publish final bundle, or fail
+  formpilot verify-bundle DIR                                check BUNDLE.json hashes
+  formpilot inspect  PDF [--json FILE]                       field inventory of any PDF
+  formpilot coverage [--edition ID]                          mapping coverage of the configured edition
+  formpilot schemas  [--check]                               (re)generate / check schemas/*.schema.yaml
+  formpilot clean    --older-than DAYS [--out out]           retention policy for outputs
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import logging
+import sys
+from pathlib import Path
+
+from formpilot import DISCLAIMER
+from formpilot.config import find_root
+from formpilot.errors import FormPilotError
+from formpilot.redact import RedactingFilter, scrub
+
+log = logging.getLogger("formpilot")
+
+
+def _setup_logging(verbose: bool) -> None:
+    h = logging.StreamHandler(sys.stderr)
+    h.addFilter(RedactingFilter())
+    h.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    logging.basicConfig(level=logging.DEBUG if verbose else logging.INFO, handlers=[h], force=True)
+
+
+def _date(s: str) -> dt.date:
+    return dt.date.fromisoformat(s)
+
+
+def _pii_gate(args: argparse.Namespace) -> None:
+    if getattr(args, "show_pii", False) and not getattr(args, "i_acknowledge_pii_exposure", False):
+        raise FormPilotError("PII_ACK_REQUIRED", "--show-pii also requires --i-acknowledge-pii-exposure; the report "
+                             "will contain unredacted identifiers")
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    from formpilot.pipeline import validation_summary
+    from formpilot.review_package import build_package
+
+    pkg = build_package(find_root(), args.intake, args.evidence, edition_id=args.edition, as_of=args.as_of)
+    summary = validation_summary(pkg)
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    else:
+        g = pkg.body.gate
+        print(f"{pkg.package_id}  {g.state.value}")
+        print("  " + ", ".join(f"{k}={v}" for k, v in g.counts.items()))
+        for sheet, issues in summary["issues_by_sheet"].items():
+            print(f"\n  [{sheet}]")
+            for i in issues:
+                print(f"    {i['status'].upper():7} {i['cell'] or '-':12} {i['message']}")
+                if i["action"]:
+                    print(f"            action: {i['action']}")
+    return {"READY_FOR_REVIEW": 0, "REVIEW_REQUIRED": 1, "BLOCKED": 2}[pkg.body.gate.state.value]
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    from formpilot.pipeline import review
+
+    _pii_gate(args)
+    path, pkg = review(args.intake, args.evidence, args.out, edition_id=args.edition, as_of=args.as_of,
+                       show_pii=args.show_pii)
+    print(f"{pkg.body.gate.state.value}  {pkg.package_id}")
+    print(f"review bundle: {path}")
+    print(f"  report:  {path / 'report.html'}")
+    print(f"  package: {path / 'review.json'}")
+    if pkg.body.gate.state.value == "BLOCKED":
+        print("approval is not possible until the errors are corrected (see validation_summary.json)")
+    return 0
+
+
+def cmd_approve(args: argparse.Namespace) -> int:
+    from formpilot.pipeline import approve
+
+    out = approve(args.review, args.by, ack_warnings=args.ack_warnings, force=args.force)
+    print(f"approval written: {out}")
+    return 0
+
+
+def cmd_fill(args: argparse.Namespace) -> int:
+    from formpilot.pipeline import fill
+
+    _pii_gate(args)
+    path, audit = fill(args.approval, args.out, show_pii=args.show_pii)
+    print(f"verified output bundle: {path}")
+    for w in audit["environment"]["reproducibility_warnings"]:
+        print(f"  REPRODUCIBILITY_WARNING {w['component']}: {w['approved']} -> {w['current']} ({w['effect']})")
+    print(f"  pdf:   {path / 'I-90-filled.pdf'}")
+    print(f"  audit: {path / 'audit.json'}")
+    print(f"  report: {path / 'report.html'}")
+    return 0
+
+
+def cmd_verify_bundle(args: argparse.Namespace) -> int:
+    from formpilot.publish import verify_bundle
+
+    problems = verify_bundle(args.bundle)
+    print("bundle OK" if not problems else "\n".join(f"INVALID: {p}" for p in problems))
+    return 0 if not problems else 2
+
+
+def cmd_inspect(args: argparse.Namespace) -> int:
+    from formpilot.pdf_utils import inspect_pdf
+
+    inv = inspect_pdf(args.pdf)
+    data = inv.to_json()
+    if args.json:
+        args.json.write_text(json.dumps(data, indent=2))
+        print(f"wrote {args.json}")
+    print(f"{args.pdf}: {inv.page_count} pages, {len(inv.fields)} fields, classification={inv.classification}")
+    types: dict[str, int] = {}
+    for f in inv.fields.values():
+        types[f.field_type] = types.get(f.field_type, 0) + 1
+    print("  types: " + ", ".join(f"{k}={v}" for k, v in sorted(types.items())))
+    multi = [n for n, f in inv.fields.items() if len(f.widgets) > 1 and not f.is_radio]
+    print(f"  multi-widget fields: {multi or 'none'}")
+    print(f"  read-only fields: {[n for n, f in inv.fields.items() if f.read_only] or 'none'}")
+    print(f"  duplicate names: {inv.duplicate_names or 'none'}")
+    return 0
+
+
+def cmd_coverage(args: argparse.Namespace) -> int:
+    from formpilot.coverage import build_coverage, coverage_text
+    from formpilot.review_package import resolve
+
+    r = resolve(find_root(), args.edition)
+    c = build_coverage(r.inventory, r.mapping)
+    print(coverage_text(c, f"I-90 form mapping coverage ({r.edition_id})"), end="")
+    return 0 if c.status == "COMPLETE" else 1 if c.status == "REVIEW_REQUIRED" else 2
+
+
+def cmd_schemas(args: argparse.Namespace) -> int:
+    from formpilot.schemas import write_or_check
+
+    stale = write_or_check(find_root(), check=args.check)
+    if args.check and stale:
+        print("stale schema files (run `formpilot schemas`): " + ", ".join(stale))
+        return 2
+    print("schemas up to date" if args.check else "schemas written")
+    return 0
+
+
+def cmd_clean(args: argparse.Namespace) -> int:
+    from formpilot.publish import clean
+
+    removed = clean(args.out, args.older_than)
+    print(f"removed {len(removed)} item(s)" + (": " + ", ".join(removed) if removed else ""))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="formpilot", description=DISCLAIMER)
+    p.add_argument("-v", "--verbose", action="store_true")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def inputs(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("intake", type=Path)
+        sp.add_argument("--evidence", type=Path, default=None, help="directory of seeded evidence YAML")
+        sp.add_argument("--edition", default=None, help="form edition id from forms/manifest.yaml")
+        sp.add_argument("--as-of", type=_date, default=None, help="evaluate date rules as of YYYY-MM-DD")
+
+    sp = sub.add_parser("validate", help="validate inputs and print the gate decision")
+    inputs(sp)
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_validate)
+
+    sp = sub.add_parser("review", help="publish a review bundle")
+    inputs(sp)
+    sp.add_argument("--out", type=Path, default=Path("out"))
+    sp.add_argument("--show-pii", action="store_true")
+    sp.add_argument("--i-acknowledge-pii-exposure", action="store_true")
+    sp.set_defaults(func=cmd_review)
+
+    sp = sub.add_parser("approve", help="record a hash-bound approval of a review package")
+    sp.add_argument("review", type=Path)
+    sp.add_argument("--by", required=True)
+    sp.add_argument("--ack-warnings", action="store_true")
+    sp.add_argument("--force", action="store_true", help="authorised testing only (needs FORMPILOT_ALLOW_FORCE=1)")
+    sp.set_defaults(func=cmd_approve)
+
+    sp = sub.add_parser("fill", help="generate and verify the PDF from an approval")
+    sp.add_argument("approval", type=Path)
+    sp.add_argument("--out", type=Path, default=Path("out"))
+    sp.add_argument("--show-pii", action="store_true")
+    sp.add_argument("--i-acknowledge-pii-exposure", action="store_true")
+    sp.set_defaults(func=cmd_fill)
+
+    sp = sub.add_parser("verify-bundle", help="check an output bundle's integrity")
+    sp.add_argument("bundle", type=Path)
+    sp.set_defaults(func=cmd_verify_bundle)
+
+    sp = sub.add_parser("inspect", help="inventory the fields of a PDF")
+    sp.add_argument("pdf", type=Path)
+    sp.add_argument("--json", type=Path, default=None)
+    sp.set_defaults(func=cmd_inspect)
+
+    sp = sub.add_parser("coverage", help="mapping coverage report")
+    sp.add_argument("--edition", default=None)
+    sp.set_defaults(func=cmd_coverage)
+
+    sp = sub.add_parser("schemas", help="generate or check JSON schemas")
+    sp.add_argument("--check", action="store_true")
+    sp.set_defaults(func=cmd_schemas)
+
+    sp = sub.add_parser("clean", help="delete outputs older than N days")
+    sp.add_argument("--older-than", type=int, required=True)
+    sp.add_argument("--out", type=Path, default=Path("out"))
+    sp.set_defaults(func=cmd_clean)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    _setup_logging(args.verbose)
+    try:
+        rc: int = args.func(args)
+        return rc
+    except FormPilotError as exc:
+        print(f"{exc.code}: {scrub(exc.message)}", file=sys.stderr)
+        if exc.details.get("component"):
+            print(f"  component: {exc.details['component']}", file=sys.stderr)
+        for r in list(exc.details.get("reasons", []) or [])[:10]:  # type: ignore[call-overload]
+            print(f"  - {scrub(str(r))}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

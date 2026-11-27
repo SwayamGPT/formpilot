@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FormPilot Review · {{ pkg.package_id }}</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f5; --border: #dde1e7; --text: #1b1f27; --muted: #5d6675;
+  --accent: #2f4fd6; --accent-soft: #e7ecff;
+  --ok: #17794a; --ok-soft: #e3f4ea; --warn: #8a5a00; --warn-soft: #fff3d6; --err: #b42318; --err-soft: #fde8e6;
+  --human: #6941c6; --human-soft: #f0eafd; --info: #3b4a63; --info-soft: #eaeef4;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1115; --surface: #171a21; --surface-2: #1e222b; --border: #2b313c; --text: #e6e9ef; --muted: #9aa3b2;
+    --accent: #8ea2ff; --accent-soft: #232b4d;
+    --ok: #5cd394; --ok-soft: #133224; --warn: #f3c25b; --warn-soft: #3a2e10; --err: #ff8a7e; --err-soft: #3d1714;
+    --human: #b9a2ff; --human-soft: #2a2145; --info: #b8c3d6; --info-soft: #232934;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115; --surface: #171a21; --surface-2: #1e222b; --border: #2b313c; --text: #e6e9ef; --muted: #9aa3b2;
+  --accent: #8ea2ff; --accent-soft: #232b4d;
+  --ok: #5cd394; --ok-soft: #133224; --warn: #f3c25b; --warn-soft: #3a2e10; --err: #ff8a7e; --err-soft: #3d1714;
+  --human: #b9a2ff; --human-soft: #2a2145; --info: #b8c3d6; --info-soft: #232934;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+.wrap { max-width: 1560px; margin: 0 auto; padding: 20px 16px 48px; }
+header.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+h3 { font-size: 14px; margin: 0; }
+.sub { color: var(--muted); font-size: 13px; }
+.banner { border-radius: var(--radius); padding: 10px 14px; margin: 14px 0 0; font-size: 13px; border: 1px solid; }
+.banner.fixture { background: var(--err-soft); color: var(--err); border-color: color-mix(in srgb, var(--err) 35%, transparent); }
+.banner.pii { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.gate { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-weight: 650;
+  font-size: 13px; letter-spacing: 0.02em; }
+.gate.READY_FOR_REVIEW { background: var(--ok-soft); color: var(--ok); }
+.gate.REVIEW_REQUIRED { background: var(--warn-soft); color: var(--warn); }
+.gate.BLOCKED { background: var(--err-soft); color: var(--err); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 18px; }
+@media (min-width: 1180px) { .layout { grid-template-columns: minmax(0, 1fr) 470px; } }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.stack > * + * { margin-top: 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface); }
+.tile .n { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile .l { color: var(--muted); font-size: 12px; }
+.tile.passed .n { color: var(--ok); } .tile.warning .n { color: var(--warn); } .tile.error .n { color: var(--err); }
+.tile.human .n { color: var(--human); }
+.reasons { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.chip { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+  white-space: nowrap; text-transform: capitalize; }
+.chip.passed { background: var(--ok-soft); color: var(--ok); } .chip.warning { background: var(--warn-soft); color: var(--warn); }
+.chip.error { background: var(--err-soft); color: var(--err); } .chip.human { background: var(--human-soft); color: var(--human); }
+.chip.info, .chip.muted { background: var(--info-soft); color: var(--info); }
+.state { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.filters button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
+  padding: 4px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.part + .part { margin-top: 18px; }
+.part h3 { padding: 6px 0; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+details.row { border-bottom: 1px solid var(--border); }
+details.row > summary { list-style: none; cursor: pointer; display: grid; gap: 4px 12px; padding: 8px 4px;
+  grid-template-columns: 1fr auto; align-items: center; }
+details.row > summary::-webkit-details-marker { display: none; }
+@media (min-width: 760px) {
+  details.row > summary { grid-template-columns: 120px minmax(150px, 1.2fr) minmax(120px, 1fr) 150px 110px 86px; }
+}
+details.row > summary:hover, details.row.hl > summary { background: var(--surface-2); }
+details.row[open] > summary { background: var(--accent-soft); }
+.item { color: var(--muted); font-size: 12.5px; }
+.val { font-weight: 550; overflow-wrap: anywhere; }
+.val.empty { color: var(--muted); font-weight: 400; }
+.refs { font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.detail { display: grid; grid-template-columns: 1fr; gap: 10px 20px; padding: 10px 6px 16px; font-size: 13px; }
+@media (min-width: 760px) { .detail { grid-template-columns: 1fr 1fr; } }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 2px 10px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+.results { margin: 0; padding: 0; list-style: none; }
+.results li { padding: 3px 0; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.t th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px;
+  border-bottom: 1px solid var(--border); }
+table.t td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.scroll-x { overflow-x: auto; }
+.issue { border-left: 3px solid var(--border); padding: 8px 12px; margin-bottom: 10px; background: var(--surface-2);
+  border-radius: 0 8px 8px 0; }
+.issue.error { border-color: var(--err); } .issue.warning { border-color: var(--warn); }
+.issue .h { font-weight: 650; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.issue .h .lvl.error { color: var(--err); } .issue .h .lvl.warning { color: var(--warn); }
+.issue p { margin: 4px 0 0; }
+.issue .m { color: var(--muted); font-size: 12.5px; }
+aside .sticky { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+.page { position: relative; margin-bottom: 14px; border: 1px solid var(--border); background: #fff; }
+.page img { display: block; width: 100%; height: auto; }
+.page .no { position: absolute; top: 4px; right: 6px; font-size: 11px; color: #555; background: #fffd; padding: 0 6px;
+  border-radius: 4px; }
+.box { position: absolute; border: 1.5px solid; border-radius: 2px; cursor: pointer; }
+.box.passed, .box.info { border-color: #2f4fd6; background: #2f4fd61a; }
+.box.warning { border-color: #c58a00; background: #ffb70033; }
+.box.error { border-color: #d42a1b; background: #d42a1b2e; }
+.box.human { border-color: #6941c6; background: #6941c62a; border-style: dashed; }
+.box.muted { border-color: #9aa3b2; background: transparent; border-style: dotted; }
+.box.hl { outline: 3px solid #f59e0b; outline-offset: 1px; z-index: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.sw { display: inline-block; width: 10px; height: 10px; border: 1.5px solid; margin-right: 4px; vertical-align: -1px; }
+footer { margin-top: 28px; color: var(--muted); font-size: 12.5px; }
+.grid2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 900px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+.okline { color: var(--ok); font-weight: 600; } .badline { color: var(--err); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>FormPilot · {{ pkg.body.form.form_id }} {{ "review package" if stage == "review" else "final output" }}</h1>
+    <div class="sub mono">{{ pkg.package_id }} · sha256 {{ pkg.package_sha256[:16] }}… · edition {{ pkg.body.form.edition_id }}
+      · mapping v{{ pkg.body.mapping.version }} · validated as of {{ pkg.body.validation_as_of }}</div>
+  </div>
+  <div>
+    {% if stage == "final" and approval %}
+    <span class="gate READY_FOR_REVIEW">APPROVED · GENERATED · VERIFIED</span>
+    <div class="sub" style="text-align:right;margin-top:4px">approved from {{ approval.review_state.value.replace("_", " ")|lower }}</div>
+    {% else %}
+    <span class="gate {{ gate.state.value }}">{{ gate.state.value.replace("_", " ") }}</span>
+    {% endif %}
+  </div>
+</header>
+
+{% if not official %}
+<div class="banner fixture"><strong>Synthetic fixture form.</strong> This run used an I-90-shaped test fixture, not the
+  official USCIS edition. Nothing produced here may be filed.</div>
+{% endif %}
+{% if show_pii %}
+<div class="banner pii"><strong>Unredacted report.</strong> Sensitive values are shown because the operator explicitly
+  acknowledged PII exposure. Handle and delete this file accordingly.</div>
+{% endif %}
+
+<div class="layout">
+<main class="stack">
+
+<section class="card" aria-labelledby="ov">
+  <h2 id="ov">Overview</h2>
+  <div class="tiles">
+    {% for label, n, kind in tiles %}
+    <div class="tile {{ kind }}"><div class="n">{{ n }}</div><div class="l">{{ label }}</div></div>
+    {% endfor %}
+  </div>
+  <ul class="reasons">
+    {% for r in gate.reasons[:8] %}<li>{{ r }}</li>{% endfor %}
+    {% if gate.reasons|length > 8 %}<li>… and {{ gate.reasons|length - 8 }} more (see Issues)</li>{% endif %}
+  </ul>
+  <p class="sub" style="margin:12px 0 0">Inputs: <span class="mono">{{ pkg.body.inputs.intake_name }}</span>
+    ({{ pkg.body.inputs.intake_sha256[:12] }}…) · evidence set {{ pkg.body.inputs.evidence_sha256[:12] }}…
+    ({{ pkg.body.inputs.evidence_files|length }} file{{ "" if pkg.body.inputs.evidence_files|length == 1 else "s" }})
+    · Coverage: <strong>{{ coverage.status.replace("_", " ") }}</strong> —
+    {{ coverage.counts.mapped }} mapped, {{ coverage.counts.human_only }} human-only,
+    {{ coverage.counts.unsupported }} unsupported, {{ coverage.counts.not_applicable }} not applicable,
+    {{ coverage.counts.unmapped }} unmapped of {{ coverage.total_discovered }} PDF fields.</p>
+</section>
+
+{% if stage == "final" and approval and verification %}
+<section class="card" aria-labelledby="ap">
+  <h2 id="ap">Approval &amp; verification</h2>
+  <div class="grid2">
+    <dl class="kv">
+      <dt>Approval</dt><dd class="mono">{{ approval.approval_id }}</dd>
+      <dt>Recorded by</dt><dd>{{ approval.approved_by }} <span class="sub">(a label, not proof of identity)</span></dd>
+      <dt>Approved at</dt><dd>{{ approval.approved_at }}</dd>
+      <dt>Bound to</dt><dd class="mono">package {{ approval.package_sha256[:16] }}…</dd>
+      <dt>Signed</dt><dd>{{ "HMAC-SHA256 (tamper evidence while the key stays secret)" if approval.hmac_sha256 else "no (hash-bound only)" }}</dd>
+      {% if approval.forced %}<dt>Forced</dt><dd class="badline">yes, authorised testing only</dd>{% endif %}
+    </dl>
+    <div>
+      <div class="{{ 'okline' if verification.level1_dictionary.ok else 'badline' }}">Level 1 · dictionary readback:
+        {{ verification.level1_dictionary.checked }} fields</div>
+      <div class="{{ 'okline' if verification.level2_appearance.ok else 'badline' }}">Level 2 · appearance streams:
+        {{ verification.level2_appearance.widgets_checked }} widgets</div>
+      {% for name, v in verification.level3_visual.items() %}
+      <div class="{{ 'okline' if v.ok else 'badline' }}">Level 3 · visual ({{ name }}):
+        {{ v.filled_regions_checked|default(0) }} filled / {{ v.empty_regions_checked|default(0) }} empty regions, full-page diff
+        {% for p in v.pages|default([]) %}p{{ p.page }}={{ p.changed_px_outside_fields }}px {% endfor %}</div>
+      {% endfor %}
+      {% for w in repro %}
+      <div class="m" style="color:var(--warn)">REPRODUCIBILITY WARNING · {{ w.component }}: {{ w.approved }} → {{ w.current }} ({{ w.effect }})</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="fr">
+  <h2 id="fr">Form field review</h2>
+  <p class="sub" style="margin-top:-6px">Every mapped field has a provenance record, including blanks. Click a row for
+    its lifecycle: source → transformation → validation → review.</p>
+  <div class="filters" role="group" aria-label="Filter fields">
+    <button type="button" data-f="all" aria-pressed="true">All ({{ rows|length }})</button>
+    <button type="button" data-f="error" aria-pressed="false">Errors</button>
+    <button type="button" data-f="warning" aria-pressed="false">Warnings</button>
+    <button type="button" data-f="review" aria-pressed="false">Needs review</button>
+    <button type="button" data-f="human" aria-pressed="false">Human-required</button>
+    <button type="button" data-f="muted" aria-pressed="false">Not applicable</button>
+  </div>
+  {% for part in parts %}
+  <div class="part">
+    <h3>{{ part.title }}</h3>
+    {% for r in part.rows %}
+    <details class="row" id="f-{{ r.id }}" data-chip="{{ r.chip }}" data-review="{{ 'y' if r.review.required else 'n' }}" data-field="{{ r.id }}">
+      <summary>
+        <span class="item">{{ r.form_item }}</span>
+        <span>{{ r.label }}</span>
+        <span class="val {{ '' if r.value else 'empty' }}">{{ r.value if r.value else "—" }}</span>
+        <span class="refs">{{ r.refs[:2]|join(", ") if r.refs else "—" }}{% if r.refs|length > 2 %} +{{ r.refs|length - 2 }}{% endif %}</span>
+        <span class="state" title="{{ r.state_help }}">{{ r.state }}</span>
+        <span><span class="chip {{ r.chip }}">{{ "human" if r.chip == "human" else ("n/a" if r.chip == "muted" else r.status.replace("_", " ")) }}</span></span>
+      </summary>
+      <div class="detail">
+        <dl class="kv">
+          <dt>Provenance</dt><dd><strong>{{ r.state }}</strong> — {{ r.state_help }}</dd>
+          {% if r.reason %}<dt>Reason</dt><dd>{{ r.reason }}</dd>{% endif %}
+          {% if r.transformation %}
+          <dt>Original</dt><dd class="mono">{{ r.transformation.original if r.transformation.original else "—" }}</dd>
+          <dt>Applied</dt><dd class="mono">{{ r.transformation.applied if r.transformation.applied else "—" }}</dd>
+          <dt>Transform</dt><dd class="mono">{{ r.transformation.type }}</dd>
+          {% endif %}
+          {% if r.derivation %}<dt>Derivation</dt><dd>{{ r.derivation }}</dd>{% endif %}
+          {% if r.confidence %}<dt>Confidence</dt><dd>{{ r.confidence.method }} — {{ r.confidence.reason }}</dd>{% endif %}
+          <dt>PDF field</dt><dd class="mono">{{ r.pdf_field }}{% if r.page %} · page {{ r.page }}{% endif %}</dd>
+          <dt>Review</dt><dd>{{ r.review.status.replace("_", " ") }}{% if r.review.reason %} — {{ r.review.reason }}{% endif %}</dd>
+        </dl>
+        <div>
+          <div class="sub" style="margin-bottom:4px">Sources</div>
+          {% if r.sources %}
+          <ul class="results">
+          {% for s in r.sources %}
+            <li><span class="mono">{{ s.ref }}</span> · {{ s.kind }} · {{ s.document }}{% if s.label %} · {{ s.label }}{% endif %}{% if s.location %} · <em>{{ s.location }}</em>{% endif %} <span class="sub">({{ s.reliability }})</span></li>
+          {% endfor %}
+          </ul>
+          {% else %}<div class="sub">No source: {{ r.reason or "—" }}</div>{% endif %}
+          <div class="sub" style="margin:10px 0 4px">Validation{% if r.rules %} · rules: {{ r.rules|join(", ") }}{% endif %}</div>
+          <ul class="results">
+          {% for v in r.results %}
+            <li><span class="chip {{ v.status }}">{{ v.status }}</span> <span class="mono">{{ v.rule }}</span> · {{ v.category }}{% if v.status != "passed" %} — {{ v.message }}{% endif %}</li>
+          {% else %}<li class="sub">No rules apply to this field.</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card" aria-labelledby="is">
+  <h2 id="is">Issues &amp; corrections</h2>
+  {% for i in issues %}
+  <div class="issue {{ i.status.value }}">
+    <div class="h"><span class="lvl {{ i.status.value }}">{{ i.status.value|upper }}</span>
+      <span class="mono">{{ i.source_ref or "—" }}</span>
+      <span class="sub">{{ i.category.value.replace("_", " ") }} · {{ i.rule }}</span></div>
+    <p>{{ i.message }}</p>
+    {% if i.actual_value %}<p class="m">Found: <span class="mono">{{ i.actual_value }}</span></p>{% endif %}
+    {% if i.expected %}<p class="m">Expected: {{ i.expected }}</p>{% endif %}
+    {% if i.action %}<p class="m">Action: {{ i.action }}</p>{% endif %}
+    {% if i.source_refs|length > 1 %}<p class="m">All references: <span class="mono">{{ i.source_refs|join(", ") }}</span></p>{% endif %}
+    {% if i.citation %}<p class="m">Reference: {{ i.citation }}</p>{% endif %}
+  </div>
+  {% else %}
+  <p class="sub">No errors or warnings.</p>
+  {% endfor %}
+</section>
+
+<section class="card" aria-labelledby="ev">
+  <h2 id="ev">Evidence traceability</h2>
+  <p class="sub" style="margin-top:-6px">Seeded evidence metadata: values were entered manually as if extracted from
+    each document. FormPilot ingests and reconciles them; it does not read the documents.</p>
+  {% for d in evidence %}
+  <h3 style="margin:12px 0 6px">{{ d.id }} · {{ d.type }} <span class="sub mono">{{ d.filename }}</span></h3>
+  {% if d.description %}<div class="sub">{{ d.description }}</div>{% endif %}
+  <div class="scroll-x">
+  <table class="t">
+    <thead><tr><th>Extracted field</th><th>Value</th><th>Location</th><th>Intake</th><th>Result</th><th>Destination</th></tr></thead>
+    <tbody>
+    {% for row in d.rows %}
+      <tr><td class="mono">{{ row.key }}</td><td>{{ row.value }}</td><td>{{ row.location }}</td><td class="mono">{{ row.intake_ref }}</td>
+        <td><span class="chip {{ 'error' if row.status == 'conflict' else ('passed' if row.status == 'matches intake' else 'info') }}">{{ row.status }}</span></td>
+        <td>{{ row.destinations|join("; ") if row.destinations else "—" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="sub">No evidence documents were supplied.</p>
+  {% endfor %}
+</section>
+
+</main>
+
+<aside aria-label="Form preview">
+  <div class="card sticky">
+    <h2>PDF preview</h2>
+    <p class="sub" style="margin-top:-6px">
+      {% if stage == "review" %}Blank form with mapped fields outlined. The filled PDF is generated only after approval.
+      {% elif pages_filled %}Rendered filled PDF (PDFium). <a href="I-90-filled.pdf">Open the PDF</a>.
+      {% else %}Blank form shown so that no applicant data appears in this report. <a href="I-90-filled.pdf">Open the filled PDF</a>.{% endif %}
+    </p>
+    <div class="legend">
+      <span><span class="sw" style="border-color:#2f4fd6"></span>filled</span>
+      <span><span class="sw" style="border-color:#c58a00"></span>warning</span>
+      <span><span class="sw" style="border-color:#d42a1b"></span>error / missing / conflict</span>
+      <span><span class="sw" style="border-color:#6941c6;border-style:dashed"></span>human-required</span>
+      <span><span class="sw" style="border-color:#9aa3b2;border-style:dotted"></span>not applicable</span>
+    </div>
+    {% for p in pages %}
+    <div class="page" data-page="{{ p.n }}">
+      <img src="{{ p.src }}" alt="Page {{ p.n }} of the form" loading="lazy">
+      <span class="no">p.{{ p.n }}</span>
+      {% for r in rows %}{% for w in r.widgets %}{% if w.page == p.n %}
+      <a class="box {{ r.chip }}" href="#f-{{ r.id }}" data-field="{{ r.id }}" title="{{ r.form_item }} · {{ r.label }} · {{ r.state }}"
+         style="left:{{ '%.3f'|format(w.rect[0] / p.w * 100) }}%;top:{{ '%.3f'|format((p.h - w.rect[3]) / p.h * 100) }}%;width:{{ '%.3f'|format((w.rect[2] - w.rect[0]) / p.w * 100) }}%;height:{{ '%.3f'|format((w.rect[3] - w.rect[1]) / p.h * 100) }}%"></a>
+      {% endif %}{% endfor %}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</aside>
+</div>
+
+<footer>
+  <p>{{ disclaimer }}</p>
+  <p class="mono">Generated by FormPilot · {{ pkg.created_at }} · environment: python {{ pkg.environment.python }},
+    pypdf {{ pkg.environment.pypdf }}, pdfium {{ pkg.environment.pdfium }}, poppler {{ pkg.environment.poppler }}</p>
+</footer>
+</div>
+<script>
+(function () {
+  var rows = Array.prototype.slice.call(document.querySelectorAll("details.row"));
+  var boxes = Array.prototype.slice.call(document.querySelectorAll(".box"));
+  document.querySelectorAll(".filters button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".filters button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", "true");
+      var f = b.getAttribute("data-f");
+      rows.forEach(function (r) {
+        var show = f === "all" || (f === "review" ? r.dataset.review === "y" : r.dataset.chip === f);
+        r.style.display = show ? "" : "none";
+      });
+    });
+  });
+  function mark(id, on) {
+    boxes.forEach(function (x) { if (x.dataset.field === id) x.classList.toggle("hl", on); });
+    rows.forEach(function (x) { if (x.dataset.field === id) x.classList.toggle("hl", on); });
+  }
+  rows.forEach(function (r) {
+    r.addEventListener("mouseenter", function () { mark(r.dataset.field, true); });
+    r.addEventListener("mouseleave", function () { mark(r.dataset.field, false); });
+    r.addEventListener("toggle", function () {
+      if (!r.open) return;
+      var b = boxes.filter(function (x) { return x.dataset.field === r.dataset.field; })[0];
+      if (b) b.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  });
+  boxes.forEach(function (b) {
+    b.addEventListener("mouseenter", function () { mark(b.dataset.field, true); });
+    b.addEventListener("mouseleave", function () { mark(b.dataset.field, false); });
+    b.addEventListener("click", function (e) {
+      var d = document.getElementById("f-" + b.dataset.field);
+      if (d) { e.preventDefault(); d.style.display = ""; d.open = true; d.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    });
+  });
+})();
+</script>
+</body>
+</html>

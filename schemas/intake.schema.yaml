@@ -1,0 +1,92 @@
+# Intake workbook contract (hand-written; validated by formpilot.loaders.xlsx.IntakeSchema).
+#
+# Every sheet uses the same 4-column layout, so every value has a stable cell address:
+#   A = human label   B = value   C = source document / note (optional)   D = machine key
+# Rows are matched by the key in column D, not by position, so rows may be reordered.
+schema_version: 1
+layout:
+  header_row: 1
+  label_column: A
+  value_column: B
+  source_column: C
+  key_column: D
+limits:
+  max_bytes: 2000000
+  max_uncompressed_bytes: 20000000
+  max_sheets: 12
+  max_rows_per_sheet: 200
+required_sheets: [Client, Addresses, Card, Biographics, Contact]
+sheets:
+  Client:
+    - {key: a_number, label: "A-Number", type: string, sensitive: true}
+    - {key: uscis_account_number, label: "USCIS Online Account Number", type: string, sensitive: true}
+    - {key: family_name, label: "Family Name (Last)", type: string}
+    - {key: given_name, label: "Given Name (First)", type: string}
+    - {key: middle_name, label: "Middle Name", type: string}
+    - {key: name_changed, label: "Name legally changed since card issued?", type: boolean}
+    - {key: prior_family_name, label: "Family Name as on card", type: string}
+    - {key: prior_given_name, label: "Given Name as on card", type: string}
+    - {key: prior_middle_name, label: "Middle Name as on card", type: string}
+    - {key: gender, label: "Gender", type: enum, values: [Male, Female]}
+    - {key: date_of_birth, label: "Date of Birth", type: date, sensitive: true}
+    - {key: city_of_birth, label: "City/Town of Birth", type: string}
+    - {key: country_of_birth, label: "Country of Birth", type: string}
+    - {key: country_of_citizenship, label: "Country of Citizenship", type: string}
+    - {key: mother_given_name, label: "Mother's Given Name", type: string}
+    - {key: father_given_name, label: "Father's Given Name", type: string}
+    - {key: ssn, label: "U.S. Social Security Number", type: string, sensitive: true}
+  Addresses:
+    - {key: mailing_in_care_of, label: "Mailing: In Care Of", type: string, sensitive: true}
+    - {key: mailing_street, label: "Mailing: Street", type: string, sensitive: true}
+    - {key: mailing_unit_type, label: "Mailing: Apt/Ste/Flr", type: enum, values: [Apt, Ste, Flr]}
+    - {key: mailing_unit_number, label: "Mailing: Unit Number", type: string, sensitive: true}
+    - {key: mailing_city, label: "Mailing: City", type: string}
+    - {key: mailing_state, label: "Mailing: State", type: string}
+    - {key: mailing_zip, label: "Mailing: ZIP Code", type: string, sensitive: true}
+    - {key: physical_same_as_mailing, label: "Physical address same as mailing?", type: boolean}
+    - {key: physical_street, label: "Physical: Street", type: string, sensitive: true}
+    - {key: physical_unit_type, label: "Physical: Apt/Ste/Flr", type: enum, values: [Apt, Ste, Flr]}
+    - {key: physical_unit_number, label: "Physical: Unit Number", type: string, sensitive: true}
+    - {key: physical_city, label: "Physical: City", type: string}
+    - {key: physical_state, label: "Physical: State", type: string}
+    - {key: physical_zip, label: "Physical: ZIP Code", type: string, sensitive: true}
+  Card:
+    - {key: residence_status, label: "Residence status", type: enum, values: [LPR, COMMUTER, CONDITIONAL]}
+    - key: application_reason
+      label: "Reason for application"
+      type: enum
+      values: [lost_stolen_destroyed, never_received, mutilated, dhs_error, name_changed, expired_or_expiring, turned_14]
+    - {key: card_expiration_date, label: "Card expiration date", type: date}
+    - {key: class_of_admission, label: "Class of admission", type: string}
+    - {key: date_of_admission, label: "Date of admission", type: date}
+    - {key: location_applied, label: "Location applied for visa / adjustment", type: string}
+    - {key: location_issued, label: "Location visa issued / status adjusted", type: string}
+    - {key: destination_in_us, label: "Destination in U.S. at admission", type: string}
+    - {key: port_of_entry, label: "Port of entry", type: string}
+    - {key: ever_in_removal_proceedings, label: "Ever in exclusion/deportation/removal proceedings?", type: boolean}
+    - {key: filed_i407_or_abandoned, label: "Filed I-407 or found to have abandoned status?", type: boolean}
+  Biographics:
+    - {key: ethnicity, label: "Ethnicity", type: enum, values: [Hispanic or Latino, Not Hispanic or Latino]}
+    - key: race
+      label: "Race (comma-separated)"
+      type: multi_enum
+      values: [White, Asian, Black or African American, American Indian or Alaska Native, Native Hawaiian or Other Pacific Islander]
+    - {key: height_feet, label: "Height (feet)", type: integer}
+    - {key: height_inches, label: "Height (inches)", type: integer}
+    - {key: weight_lbs, label: "Weight (pounds)", type: integer}
+    - {key: eye_color, label: "Eye color", type: enum, values: [Black, Blue, Brown, Gray, Green, Hazel]}
+    - {key: hair_color, label: "Hair color", type: enum, values: [Bald, Black, Blond, Brown, Gray, Red]}
+  Contact:
+    - {key: daytime_phone, label: "Daytime phone", type: string, sensitive: true}
+    - {key: mobile_phone, label: "Mobile phone", type: string, sensitive: true}
+    - {key: email, label: "Email", type: string, sensitive: true}
+    - {key: reads_english, label: "Applicant reads and understands English?", type: boolean}
+    - {key: interpreter_used, label: "Interpreter used?", type: boolean}
+    - {key: interpreter_language, label: "Interpreter language", type: string}
+    - {key: interpreter_family_name, label: "Interpreter family name", type: string}
+    - {key: interpreter_given_name, label: "Interpreter given name", type: string}
+    - {key: interpreter_org, label: "Interpreter organization", type: string}
+    - {key: preparer_used, label: "Prepared by a preparer?", type: boolean}
+    - {key: preparer_family_name, label: "Preparer family name", type: string}
+    - {key: preparer_given_name, label: "Preparer given name", type: string}
+    - {key: accommodation_requested, label: "Requesting disability accommodation?", type: boolean}

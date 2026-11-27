@@ -1,0 +1,318 @@
+# I-90 field mapping, bound to ONE form edition by sha256.
+#
+# Each field uses exactly one strategy:
+#   source:          copy a profile value (optionally through a named transform)
+#   derive:          checkbox computed from a documented condition over profile values
+#   constant:        fixed value, only with an approved constant_rule
+#   human_required:  never filled by software (signatures, certifications)
+# applies_when makes a field not_applicable (with a reason) when its condition is false.
+# required: true means "required whenever the field applies".
+mapping_version: "1.0.0"
+form_id: I-90
+edition_id: fixture-2026-11
+form_sha256: 09c04762988245d3541a58652be8600608d0de2b23299dfc687b497aedaacbc7
+instructions_reference: >-
+  Form I-90 Instructions (USCIS). Item numbers follow the fixture edition and must be re-bound to the
+  official edition's field names; see docs/PDF_COMPATIBILITY.md.
+
+validation:
+  a_number: {required: true, validators: [a_number]}
+  uscis_account_number: {validators: [uscis_account]}
+  family_name: {required: true, validators: [name_characters]}
+  given_name: {required: true, validators: [name_characters]}
+  middle_name: {validators: [name_characters]}
+  name_changed: {required: true}
+  prior_family_name: {validators: [name_characters]}
+  prior_given_name: {validators: [name_characters]}
+  prior_middle_name: {validators: [name_characters]}
+  gender: {required: true}
+  date_of_birth: {required: true, validators: [date_of_birth]}
+  city_of_birth: {required: true}
+  country_of_birth: {required: true}
+  mother_given_name: {required: true, validators: [name_characters]}
+  father_given_name: {required: true, validators: [name_characters]}
+  ssn: {validators: [ssn]}
+  mailing_street: {required: true}
+  mailing_city: {required: true}
+  mailing_state: {required: true, validators: [us_state]}
+  mailing_zip: {required: true, validators: [us_zip]}
+  physical_same_as_mailing: {required: true}
+  physical_state: {validators: [us_state]}
+  physical_zip: {validators: [us_zip]}
+  residence_status: {required: true}
+  application_reason: {required: true}
+  class_of_admission: {required: true, validators: [class_of_admission]}
+  date_of_admission: {required: true, validators: [past_date]}
+  location_applied: {required: true}
+  location_issued: {required: true}
+  ever_in_removal_proceedings: {required: true}
+  filed_i407_or_abandoned: {required: true}
+  ethnicity: {required: true}
+  race: {required: true}
+  height_feet: {required: true, validators: [height_feet]}
+  height_inches: {required: true, validators: [height_inches]}
+  weight_lbs: {required: true, validators: [weight]}
+  eye_color: {required: true}
+  hair_color: {required: true}
+  daytime_phone: {required: true, validators: [phone]}
+  mobile_phone: {validators: [phone]}
+  email: {validators: [email]}
+  reads_english: {required: true}
+  interpreter_used: {required: true}
+  preparer_used: {required: true}
+  accommodation_requested: {required: true}
+
+fields:
+  # ------------------------------------------------------------------ Part 1
+  - {id: p1_a_number, form_item: "Part 1, Item 1", label: "A-Number", part: 1,
+     pdf_field: P1_Line1_ANumber, kind: text, source: a_number, transform: a_number_digits}
+  - {id: hdr_a_number, form_item: "Page header (pages 2-4)", label: "A-Number (repeated header)", part: 1,
+     pdf_field: Header_ANumber, kind: text, source: a_number, transform: a_number_digits}
+  - {id: p1_account, form_item: "Part 1, Item 2", label: "USCIS Online Account Number", part: 1,
+     pdf_field: P1_Line2_AcctNumber, kind: text, source: uscis_account_number, transform: digits}
+  - {id: p1_family_name, form_item: "Part 1, Item 3.a", label: "Family Name", part: 1,
+     pdf_field: P1_Line3a_FamilyName, kind: text, source: family_name}
+  - {id: p1_given_name, form_item: "Part 1, Item 3.b", label: "Given Name", part: 1,
+     pdf_field: P1_Line3b_GivenName, kind: text, source: given_name}
+  - {id: p1_middle_name, form_item: "Part 1, Item 3.c", label: "Middle Name", part: 1,
+     pdf_field: P1_Line3c_MiddleName, kind: text, source: middle_name}
+  - {id: p1_name_changed, form_item: "Part 1, Item 4", label: "Name legally changed since card issued", part: 1,
+     pdf_field: P1_Line4_NameChanged, kind: radio, source: name_changed, options: {"true": "/Y", "false": "/N"}}
+  - {id: p1_prior_family, form_item: "Part 1, Item 5.a", label: "Family Name as on card", part: 1,
+     pdf_field: P1_Line5a_FamilyName, kind: text, source: prior_family_name, required: true,
+     applies_when: {key: name_changed, equals: true},
+     not_applicable_reason: "Name has not changed (Part 1, Item 4 = No)"}
+  - {id: p1_prior_given, form_item: "Part 1, Item 5.b", label: "Given Name as on card", part: 1,
+     pdf_field: P1_Line5b_GivenName, kind: text, source: prior_given_name, required: true,
+     applies_when: {key: name_changed, equals: true},
+     not_applicable_reason: "Name has not changed (Part 1, Item 4 = No)"}
+  - {id: p1_prior_middle, form_item: "Part 1, Item 5.c", label: "Middle Name as on card", part: 1,
+     pdf_field: P1_Line5c_MiddleName, kind: text, source: prior_middle_name,
+     applies_when: {key: name_changed, equals: true},
+     not_applicable_reason: "Name has not changed (Part 1, Item 4 = No)"}
+  - {id: p1_mail_care_of, form_item: "Part 1, Item 6.a", label: "Mailing: In Care Of", part: 1,
+     pdf_field: P1_Line6a_InCareOf, kind: text, source: mailing_in_care_of}
+  - {id: p1_mail_street, form_item: "Part 1, Item 6.b", label: "Mailing: Street", part: 1,
+     pdf_field: P1_Line6b_Street, kind: text, source: mailing_street}
+  - {id: p1_mail_unit_type, form_item: "Part 1, Item 6.c", label: "Mailing: Apt/Ste/Flr", part: 1,
+     pdf_field: P1_Line6c_UnitType, kind: radio, source: mailing_unit_type,
+     options: {Apt: /APT, Ste: /STE, Flr: /FLR}}
+  - {id: p1_mail_unit_no, form_item: "Part 1, Item 6.c", label: "Mailing: Unit Number", part: 1,
+     pdf_field: P1_Line6c_UnitNumber, kind: text, source: mailing_unit_number}
+  - {id: p1_mail_city, form_item: "Part 1, Item 6.d", label: "Mailing: City", part: 1,
+     pdf_field: P1_Line6d_City, kind: text, source: mailing_city}
+  - {id: p1_mail_state, form_item: "Part 1, Item 6.e", label: "Mailing: State", part: 1,
+     pdf_field: P1_Line6e_State, kind: text, source: mailing_state, transform: upper}
+  - {id: p1_mail_zip, form_item: "Part 1, Item 6.f", label: "Mailing: ZIP Code", part: 1,
+     pdf_field: P1_Line6f_ZipCode, kind: text, source: mailing_zip, transform: zip}
+  - {id: p1_mail_country, form_item: "Part 1, Item 6.i", label: "Mailing: Country", part: 1,
+     pdf_field: P1_Line6i_Country, kind: text, constant: "United States",
+     constant_rule: "R-ADDR-US: this demo accepts U.S. mailing addresses only (state + ZIP are validated)"}
+  - {id: p1_phys_street, form_item: "Part 1, Item 7.a", label: "Physical: Street", part: 1,
+     pdf_field: P1_Line7a_Street, kind: text, source: physical_street, required: true,
+     applies_when: {key: physical_same_as_mailing, equals: false},
+     not_applicable_reason: "Physical address is the same as the mailing address"}
+  - {id: p1_phys_unit_type, form_item: "Part 1, Item 7.b", label: "Physical: Apt/Ste/Flr", part: 1,
+     pdf_field: P1_Line7b_UnitType, kind: radio, source: physical_unit_type,
+     options: {Apt: /APT, Ste: /STE, Flr: /FLR},
+     applies_when: {key: physical_same_as_mailing, equals: false},
+     not_applicable_reason: "Physical address is the same as the mailing address"}
+  - {id: p1_phys_unit_no, form_item: "Part 1, Item 7.b", label: "Physical: Unit Number", part: 1,
+     pdf_field: P1_Line7b_UnitNumber, kind: text, source: physical_unit_number,
+     applies_when: {key: physical_same_as_mailing, equals: false},
+     not_applicable_reason: "Physical address is the same as the mailing address"}
+  - {id: p1_phys_city, form_item: "Part 1, Item 7.c", label: "Physical: City", part: 1,
+     pdf_field: P1_Line7c_City, kind: text, source: physical_city, required: true,
+     applies_when: {key: physical_same_as_mailing, equals: false},
+     not_applicable_reason: "Physical address is the same as the mailing address"}
+  - {id: p1_phys_state, form_item: "Part 1, Item 7.d", label: "Physical: State", part: 1,
+     pdf_field: P1_Line7d_State, kind: text, source: physical_state, transform: upper, required: true,
+     applies_when: {key: physical_same_as_mailing, equals: false},
+     not_applicable_reason: "Physical address is the same as the mailing address"}
+  - {id: p1_phys_zip, form_item: "Part 1, Item 7.e", label: "Physical: ZIP Code", part: 1,
+     pdf_field: P1_Line7e_ZipCode, kind: text, source: physical_zip, transform: zip, required: true,
+     applies_when: {key: physical_same_as_mailing, equals: false},
+     not_applicable_reason: "Physical address is the same as the mailing address"}
+  - {id: p1_phys_country, form_item: "Part 1, Item 7.h", label: "Physical: Country", part: 1,
+     pdf_field: P1_Line7h_Country, kind: text, constant: "United States",
+     constant_rule: "R-ADDR-US: this demo accepts U.S. physical addresses only",
+     applies_when: {key: physical_same_as_mailing, equals: false},
+     not_applicable_reason: "Physical address is the same as the mailing address"}
+  - {id: p1_gender, form_item: "Part 1, Item 8", label: "Gender", part: 1,
+     pdf_field: P1_Line8_Gender, kind: radio, source: gender, options: {Male: /M, Female: /F}}
+  - {id: p1_dob, form_item: "Part 1, Item 9", label: "Date of Birth", part: 1,
+     pdf_field: P1_Line9_DateOfBirth, kind: text, source: date_of_birth, transform: date_mmddyyyy}
+  - {id: p1_city_birth, form_item: "Part 1, Item 10", label: "City/Town of Birth", part: 1,
+     pdf_field: P1_Line10_CityOfBirth, kind: text, source: city_of_birth}
+  - {id: p1_country_birth, form_item: "Part 1, Item 11", label: "Country of Birth", part: 1,
+     pdf_field: P1_Line11_CountryOfBirth, kind: text, source: country_of_birth}
+  - {id: p1_mother, form_item: "Part 1, Item 12", label: "Mother's Given Name", part: 1,
+     pdf_field: P1_Line12_MotherGivenName, kind: text, source: mother_given_name}
+  - {id: p1_father, form_item: "Part 1, Item 13", label: "Father's Given Name", part: 1,
+     pdf_field: P1_Line13_FatherGivenName, kind: text, source: father_given_name}
+  - {id: p1_class_admission, form_item: "Part 1, Item 14", label: "Class of Admission", part: 1,
+     pdf_field: P1_Line14_ClassOfAdmission, kind: text, source: class_of_admission, transform: upper}
+  - {id: p1_date_admission, form_item: "Part 1, Item 15", label: "Date of Admission", part: 1,
+     pdf_field: P1_Line15_DateOfAdmission, kind: text, source: date_of_admission, transform: date_mmddyyyy}
+  - {id: p1_ssn, form_item: "Part 1, Item 16", label: "U.S. Social Security Number", part: 1,
+     pdf_field: P1_Line16_SSN, kind: text, source: ssn, transform: digits}
+
+  # ------------------------------------------------------------------ Part 2
+  - {id: p2_status, form_item: "Part 2, Item 1", label: "Residence status", part: 2,
+     pdf_field: P2_Line1_Status, kind: radio, source: residence_status,
+     options: {LPR: /LPR, COMMUTER: /COMMUTER, CONDITIONAL: /CONDITIONAL}}
+  - {id: p2_a1, form_item: "Part 2, Item 2.a.1", label: "Section A: card lost, stolen or destroyed", part: 2,
+     pdf_field: P2_Line2a1_LostStolen, kind: checkbox, derive: {key: application_reason, equals: lost_stolen_destroyed},
+     applies_when: {key: residence_status, in: [LPR, COMMUTER]}, not_applicable_reason: "Section A is for permanent residents and commuters only"}
+  - {id: p2_a2, form_item: "Part 2, Item 2.a.2", label: "Section A: card never received", part: 2,
+     pdf_field: P2_Line2a2_NeverReceived, kind: checkbox, derive: {key: application_reason, equals: never_received},
+     applies_when: {key: residence_status, in: [LPR, COMMUTER]}, not_applicable_reason: "Section A is for permanent residents and commuters only"}
+  - {id: p2_a3, form_item: "Part 2, Item 2.a.3", label: "Section A: card mutilated", part: 2,
+     pdf_field: P2_Line2a3_Mutilated, kind: checkbox, derive: {key: application_reason, equals: mutilated},
+     applies_when: {key: residence_status, in: [LPR, COMMUTER]}, not_applicable_reason: "Section A is for permanent residents and commuters only"}
+  - {id: p2_a4, form_item: "Part 2, Item 2.a.4", label: "Section A: incorrect data (DHS error)", part: 2,
+     pdf_field: P2_Line2a4_DHSError, kind: checkbox, derive: {key: application_reason, equals: dhs_error},
+     applies_when: {key: residence_status, in: [LPR, COMMUTER]}, not_applicable_reason: "Section A is for permanent residents and commuters only"}
+  - {id: p2_a5, form_item: "Part 2, Item 2.a.5", label: "Section A: name/biographic info changed", part: 2,
+     pdf_field: P2_Line2a5_NameChange, kind: checkbox, derive: {key: application_reason, equals: name_changed},
+     applies_when: {key: residence_status, in: [LPR, COMMUTER]}, not_applicable_reason: "Section A is for permanent residents and commuters only"}
+  - {id: p2_a6, form_item: "Part 2, Item 2.a.6", label: "Section A: card expired or expiring", part: 2,
+     pdf_field: P2_Line2a6_Expired, kind: checkbox, derive: {key: application_reason, equals: expired_or_expiring},
+     applies_when: {key: residence_status, in: [LPR, COMMUTER]}, not_applicable_reason: "Section A is for permanent residents and commuters only"}
+  - {id: p2_a7, form_item: "Part 2, Item 2.a.7", label: "Section A: reached 14th birthday", part: 2,
+     pdf_field: P2_Line2a7_Turned14, kind: checkbox, derive: {key: application_reason, equals: turned_14},
+     applies_when: {key: residence_status, in: [LPR, COMMUTER]}, not_applicable_reason: "Section A is for permanent residents and commuters only"}
+  - {id: p2_b1, form_item: "Part 2, Item 2.b.1", label: "Section B: card lost, stolen or destroyed", part: 2,
+     pdf_field: P2_Line2b1_LostStolen, kind: checkbox, derive: {key: application_reason, equals: lost_stolen_destroyed},
+     applies_when: {key: residence_status, equals: CONDITIONAL}, not_applicable_reason: "Section B is for conditional residents only"}
+  - {id: p2_b2, form_item: "Part 2, Item 2.b.2", label: "Section B: card never received", part: 2,
+     pdf_field: P2_Line2b2_NeverReceived, kind: checkbox, derive: {key: application_reason, equals: never_received},
+     applies_when: {key: residence_status, equals: CONDITIONAL}, not_applicable_reason: "Section B is for conditional residents only"}
+  - {id: p2_b3, form_item: "Part 2, Item 2.b.3", label: "Section B: card mutilated", part: 2,
+     pdf_field: P2_Line2b3_Mutilated, kind: checkbox, derive: {key: application_reason, equals: mutilated},
+     applies_when: {key: residence_status, equals: CONDITIONAL}, not_applicable_reason: "Section B is for conditional residents only"}
+  - {id: p2_b4, form_item: "Part 2, Item 2.b.4", label: "Section B: incorrect data (DHS error)", part: 2,
+     pdf_field: P2_Line2b4_DHSError, kind: checkbox, derive: {key: application_reason, equals: dhs_error},
+     applies_when: {key: residence_status, equals: CONDITIONAL}, not_applicable_reason: "Section B is for conditional residents only",
+     review: "DHS-error applications always need attorney confirmation"}
+  - {id: p2_b5, form_item: "Part 2, Item 2.b.5", label: "Section B: name/biographic info changed", part: 2,
+     pdf_field: P2_Line2b5_NameChange, kind: checkbox, derive: {key: application_reason, equals: name_changed},
+     applies_when: {key: residence_status, equals: CONDITIONAL}, not_applicable_reason: "Section B is for conditional residents only"}
+
+  # ------------------------------------------------------------------ Part 3
+  - {id: p3_location_applied, form_item: "Part 3, Item 1", label: "Location applied for visa / adjustment", part: 3,
+     pdf_field: P3_Line1_LocationApplied, kind: text, source: location_applied}
+  - {id: p3_location_issued, form_item: "Part 3, Item 2", label: "Location visa issued / status adjusted", part: 3,
+     pdf_field: P3_Line2_LocationIssued, kind: text, source: location_issued}
+  - {id: p3_destination, form_item: "Part 3, Item 3.a", label: "Destination in U.S. at admission", part: 3,
+     pdf_field: P3_Line3a_Destination, kind: text, source: destination_in_us}
+  - {id: p3_port, form_item: "Part 3, Item 3.b", label: "Port of entry", part: 3,
+     pdf_field: P3_Line3b_PortOfEntry, kind: text, source: port_of_entry}
+  - {id: p3_removal, form_item: "Part 3, Item 4", label: "Ever in removal proceedings", part: 3,
+     pdf_field: P3_Line4_Removal, kind: radio, source: ever_in_removal_proceedings,
+     options: {"true": /Y, "false": /N}}
+  - {id: p3_abandoned, form_item: "Part 3, Item 5", label: "Filed I-407 / abandoned status", part: 3,
+     pdf_field: P3_Line5_Abandoned, kind: radio, source: filed_i407_or_abandoned,
+     options: {"true": /Y, "false": /N}}
+  - {id: p3_ethnicity, form_item: "Part 3, Item 6", label: "Ethnicity", part: 3,
+     pdf_field: P3_Line6_Ethnicity, kind: radio, source: ethnicity,
+     options: {"Hispanic or Latino": /HISP, "Not Hispanic or Latino": /NOTHISP}}
+  - {id: p3_race_white, form_item: "Part 3, Item 7", label: "Race: White", part: 3,
+     pdf_field: P3_Line7_White, kind: checkbox, derive: {key: race, contains: White}}
+  - {id: p3_race_asian, form_item: "Part 3, Item 7", label: "Race: Asian", part: 3,
+     pdf_field: P3_Line7_Asian, kind: checkbox, derive: {key: race, contains: Asian}}
+  - {id: p3_race_black, form_item: "Part 3, Item 7", label: "Race: Black or African American", part: 3,
+     pdf_field: P3_Line7_Black, kind: checkbox, derive: {key: race, contains: Black or African American}}
+  - {id: p3_race_native, form_item: "Part 3, Item 7", label: "Race: American Indian or Alaska Native", part: 3,
+     pdf_field: P3_Line7_NativeAmerican, kind: checkbox, derive: {key: race, contains: American Indian or Alaska Native}}
+  - {id: p3_race_pacific, form_item: "Part 3, Item 7", label: "Race: Native Hawaiian or Other Pacific Islander", part: 3,
+     pdf_field: P3_Line7_PacificIslander, kind: checkbox,
+     derive: {key: race, contains: Native Hawaiian or Other Pacific Islander}}
+  - {id: p3_height_ft, form_item: "Part 3, Item 8", label: "Height (feet)", part: 3,
+     pdf_field: P3_Line8_HeightFeet, kind: text, source: height_feet, transform: to_string}
+  - {id: p3_height_in, form_item: "Part 3, Item 8", label: "Height (inches)", part: 3,
+     pdf_field: P3_Line8_HeightInches, kind: text, source: height_inches, transform: to_string}
+  - {id: p3_weight, form_item: "Part 3, Item 9", label: "Weight (pounds)", part: 3,
+     pdf_field: P3_Line9_Weight, kind: text, source: weight_lbs, transform: to_string}
+  - {id: p3_eye, form_item: "Part 3, Item 10", label: "Eye Color", part: 3,
+     pdf_field: P3_Line10_EyeColor, kind: radio, source: eye_color,
+     options: {Black: /BLK, Blue: /BLU, Brown: /BRO, Gray: /GRY, Green: /GRN, Hazel: /HAZ}}
+  - {id: p3_hair, form_item: "Part 3, Item 11", label: "Hair Color", part: 3,
+     pdf_field: P3_Line11_HairColor, kind: radio, source: hair_color,
+     options: {Bald: /BAL, Black: /BLK, Blond: /BLN, Brown: /BRO, Gray: /GRY, Red: /RED}}
+
+  # ------------------------------------------------------------------ Part 4
+  - {id: p4_accommodation, form_item: "Part 4, Item 1", label: "Requesting accommodation", part: 4,
+     pdf_field: P4_Line1_Accommodation, kind: radio, source: accommodation_requested,
+     options: {"true": /Y, "false": /N}}
+
+  # ------------------------------------------------------------------ Part 5
+  - {id: p5_reads_english, form_item: "Part 5, Item 1.a", label: "Applicant reads and understands English", part: 5,
+     pdf_field: P5_Line1a_ReadsEnglish, kind: checkbox, derive: {key: reads_english, equals: true}}
+  - {id: p5_interpreter, form_item: "Part 5, Item 1.b", label: "Read to applicant by interpreter", part: 5,
+     pdf_field: P5_Line1b_Interpreter, kind: checkbox, derive: {key: interpreter_used, equals: true}}
+  - {id: p5_language, form_item: "Part 5, Item 1.b", label: "Interpreter language", part: 5,
+     pdf_field: P5_Line1b_Language, kind: text, source: interpreter_language, required: true,
+     applies_when: {key: interpreter_used, equals: true}, not_applicable_reason: "No interpreter used"}
+  - {id: p5_preparer, form_item: "Part 5, Item 2", label: "Prepared by a preparer", part: 5,
+     pdf_field: P5_Line2_Preparer, kind: checkbox, derive: {key: preparer_used, equals: true}}
+  - {id: p5_preparer_name, form_item: "Part 5, Item 2", label: "Preparer name", part: 5,
+     pdf_field: P5_Line2_PreparerName, kind: text, source: preparer_family_name, required: true,
+     applies_when: {key: preparer_used, equals: true}, not_applicable_reason: "No preparer used"}
+  - {id: p5_day_phone, form_item: "Part 5, Item 3", label: "Daytime Telephone", part: 5,
+     pdf_field: P5_Line3_DaytimePhone, kind: text, source: daytime_phone, transform: phone_digits}
+  - {id: p5_mobile, form_item: "Part 5, Item 4", label: "Mobile Telephone", part: 5,
+     pdf_field: P5_Line4_MobilePhone, kind: text, source: mobile_phone, transform: phone_digits}
+  - {id: p5_email, form_item: "Part 5, Item 5", label: "Email Address", part: 5,
+     pdf_field: P5_Line5_Email, kind: text, source: email}
+  - {id: p5_signature, form_item: "Part 5, Item 6.a", label: "Applicant's Signature", part: 5,
+     pdf_field: P5_Line6a_Signature, kind: signature,
+     human_required: "The applicant must sign personally; software never signs or attests"}
+  - {id: p5_signature_date, form_item: "Part 5, Item 6.b", label: "Date of Signature", part: 5,
+     pdf_field: P5_Line6b_SignatureDate, kind: text,
+     human_required: "Dated by the applicant at the moment of signing"}
+
+  # ------------------------------------------------------------------ Part 6 (interpreter)
+  - {id: p6_family, form_item: "Part 6, Item 1.a", label: "Interpreter's Family Name", part: 6,
+     pdf_field: P6_Line1a_FamilyName, kind: text, source: interpreter_family_name, required: true,
+     applies_when: {key: interpreter_used, equals: true}, not_applicable_reason: "No interpreter used"}
+  - {id: p6_given, form_item: "Part 6, Item 1.b", label: "Interpreter's Given Name", part: 6,
+     pdf_field: P6_Line1b_GivenName, kind: text, source: interpreter_given_name, required: true,
+     applies_when: {key: interpreter_used, equals: true}, not_applicable_reason: "No interpreter used"}
+  - {id: p6_org, form_item: "Part 6, Item 2", label: "Interpreter's Organization", part: 6,
+     pdf_field: P6_Line2_OrgName, kind: text, source: interpreter_org,
+     applies_when: {key: interpreter_used, equals: true}, not_applicable_reason: "No interpreter used"}
+  - {id: p6_signature, form_item: "Part 6, Item 3.a", label: "Interpreter's Signature", part: 6,
+     pdf_field: P6_Line3a_Signature, kind: signature, human_required: "The interpreter must sign and certify personally",
+     applies_when: {key: interpreter_used, equals: true}, not_applicable_reason: "No interpreter used"}
+  - {id: p6_signature_date, form_item: "Part 6, Item 3.b", label: "Interpreter's Date of Signature", part: 6,
+     pdf_field: P6_Line3b_SignatureDate, kind: text, human_required: "Dated by the interpreter when signing",
+     applies_when: {key: interpreter_used, equals: true}, not_applicable_reason: "No interpreter used"}
+
+  # ------------------------------------------------------------------ Part 7 (preparer)
+  - {id: p7_family, form_item: "Part 7, Item 1.a", label: "Preparer's Family Name", part: 7,
+     pdf_field: P7_Line1a_FamilyName, kind: text, source: preparer_family_name, required: true,
+     applies_when: {key: preparer_used, equals: true}, not_applicable_reason: "No preparer used"}
+  - {id: p7_given, form_item: "Part 7, Item 1.b", label: "Preparer's Given Name", part: 7,
+     pdf_field: P7_Line1b_GivenName, kind: text, source: preparer_given_name, required: true,
+     applies_when: {key: preparer_used, equals: true}, not_applicable_reason: "No preparer used"}
+  - {id: p7_signature, form_item: "Part 7, Item 2.a", label: "Preparer's Signature", part: 7,
+     pdf_field: P7_Line2a_Signature, kind: signature, human_required: "The preparer must sign and certify personally",
+     applies_when: {key: preparer_used, equals: true}, not_applicable_reason: "No preparer used"}
+  - {id: p7_signature_date, form_item: "Part 7, Item 2.b", label: "Preparer's Date of Signature", part: 7,
+     pdf_field: P7_Line2b_SignatureDate, kind: text, human_required: "Dated by the preparer when signing",
+     applies_when: {key: preparer_used, equals: true}, not_applicable_reason: "No preparer used"}
+
+coverage:
+  unsupported:
+    - pdf_field: BarcodeField1
+      reason: "Read-only 2D barcode computed by Adobe XFA scripts in the official form; FormPilot does not generate it"
+  not_applicable:
+    - pdf_field: P1_Line6g_Province
+      reason: "Foreign-address field; demo accepts U.S. mailing addresses only (R-ADDR-US)"
+    - pdf_field: P1_Line6h_PostalCode
+      reason: "Foreign-address field; demo accepts U.S. mailing addresses only (R-ADDR-US)"
+    - pdf_field: P1_Line7f_Province
+      reason: "Foreign-address field; demo accepts U.S. physical addresses only (R-ADDR-US)"
+    - pdf_field: P1_Line7g_PostalCode
+      reason: "Foreign-address field; demo accepts U.S. physical addresses only (R-ADDR-US)"

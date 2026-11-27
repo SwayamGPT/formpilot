@@ -1,0 +1,279 @@
+{
+  "input": "forms/fixture/i-90-fixture.pdf",
+  "input_sha256": "09c04762988245d3541a58652be8600608d0de2b23299dfc687b497aedaacbc7",
+  "input_unchanged": true,
+  "strip_xfa": true,
+  "inventory": {
+    "pages": 4,
+    "acroform": true,
+    "xfa": true,
+    "classification": "hybrid AcroForm+XFA",
+    "field_count": 89,
+    "types": {
+      "/Tx": 57,
+      "/Btn": 31,
+      "/Sig": 1
+    },
+    "multi_widget_fields": [
+      "Header_ANumber",
+      "P1_Line4_NameChanged",
+      "P1_Line6c_UnitType",
+      "P1_Line7b_UnitType",
+      "P1_Line8_Gender",
+      "P2_Line1_Status",
+      "P3_Line10_EyeColor",
+      "P3_Line11_HairColor",
+      "P3_Line4_Removal",
+      "P3_Line5_Abandoned",
+      "P3_Line6_Ethnicity",
+      "P4_Line1_Accommodation"
+    ],
+    "read_only_fields": [
+      "BarcodeField1"
+    ]
+  },
+  "button_export_values": {
+    "P1_Line4_NameChanged": [
+      "/N",
+      "/Off",
+      "/Y"
+    ],
+    "P1_Line6c_UnitType": [
+      "/APT",
+      "/FLR",
+      "/Off",
+      "/STE"
+    ],
+    "P1_Line7b_UnitType": [
+      "/APT",
+      "/FLR",
+      "/Off",
+      "/STE"
+    ],
+    "P1_Line8_Gender": [
+      "/F",
+      "/M",
+      "/Off"
+    ],
+    "P2_Line1_Status": [
+      "/COMMUTER",
+      "/CONDITIONAL",
+      "/LPR",
+      "/Off"
+    ],
+    "P2_Line2a1_LostStolen": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2a2_NeverReceived": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2a3_Mutilated": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2a4_DHSError": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2a5_NameChange": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2a6_Expired": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2a7_Turned14": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2b1_LostStolen": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2b2_NeverReceived": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2b3_Mutilated": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2b4_DHSError": [
+      "/Off",
+      "/Yes"
+    ],
+    "P2_Line2b5_NameChange": [
+      "/Off",
+      "/Yes"
+    ],
+    "P3_Line4_Removal": [
+      "/N",
+      "/Off",
+      "/Y"
+    ],
+    "P3_Line5_Abandoned": [
+      "/N",
+      "/Off",
+      "/Y"
+    ],
+    "P3_Line6_Ethnicity": [
+      "/HISP",
+      "/NOTHISP",
+      "/Off"
+    ],
+    "P3_Line7_White": [
+      "/Off",
+      "/Yes"
+    ],
+    "P3_Line7_Asian": [
+      "/Off",
+      "/Yes"
+    ],
+    "P3_Line7_Black": [
+      "/Off",
+      "/Yes"
+    ],
+    "P3_Line7_NativeAmerican": [
+      "/Off",
+      "/Yes"
+    ],
+    "P3_Line7_PacificIslander": [
+      "/Off",
+      "/Yes"
+    ],
+    "P3_Line10_EyeColor": [
+      "/BLK",
+      "/BLU",
+      "/BRO",
+      "/GRN",
+      "/GRY",
+      "/HAZ",
+      "/Off"
+    ],
+    "P3_Line11_HairColor": [
+      "/BAL",
+      "/BLK",
+      "/BLN",
+      "/BRO",
+      "/GRY",
+      "/Off",
+      "/RED"
+    ],
+    "P4_Line1_Accommodation": [
+      "/N",
+      "/Off",
+      "/Y"
+    ],
+    "P5_Line1a_ReadsEnglish": [
+      "/Off",
+      "/Yes"
+    ],
+    "P5_Line1b_Interpreter": [
+      "/Off",
+      "/Yes"
+    ],
+    "P5_Line2_Preparer": [
+      "/Off",
+      "/Yes"
+    ]
+  },
+  "filled_values": {
+    "P1_Line10_CityOfBirth": "Fictitia",
+    "P2_Line2a1_LostStolen": "/Yes",
+    "P1_Line4_NameChanged": "/N",
+    "Header_ANumber": "A000123456"
+  },
+  "level1_dictionary_readback": {
+    "ok": true,
+    "values": {
+      "P1_Line4_NameChanged": "/N",
+      "P1_Line10_CityOfBirth": "Fictitia",
+      "P2_Line2a1_LostStolen": "/Yes",
+      "Header_ANumber": "A000123456"
+    }
+  },
+  "level2_appearance_streams": {
+    "ok": true,
+    "per_field": {
+      "P1_Line4_NameChanged": true,
+      "P1_Line10_CityOfBirth": true,
+      "P2_Line2a1_LostStolen": true,
+      "Header_ANumber": true
+    }
+  },
+  "level3_visual": {
+    "pdfium": {
+      "pages": [
+        {
+          "page": 1,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 2,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 3,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 4,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        }
+      ],
+      "fields_with_unexpected_result": [],
+      "filled_field_pixels": {
+        "P1_Line4_NameChanged@p1": 29,
+        "P1_Line10_CityOfBirth@p2": 343,
+        "P2_Line2a1_LostStolen@p2": 92,
+        "Header_ANumber@p2": 1877,
+        "Header_ANumber@p3": 1877,
+        "Header_ANumber@p4": 1877
+      },
+      "ok": true
+    },
+    "poppler": {
+      "pages": [
+        {
+          "page": 1,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 2,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 3,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        },
+        {
+          "page": 4,
+          "changed_px_outside_fields": 0,
+          "ratio": 0.0
+        }
+      ],
+      "fields_with_unexpected_result": [],
+      "filled_field_pixels": {
+        "P1_Line4_NameChanged@p1": 27,
+        "P1_Line10_CityOfBirth@p2": 297,
+        "P2_Line2a1_LostStolen@p2": 91,
+        "Header_ANumber@p2": 617,
+        "Header_ANumber@p3": 617,
+        "Header_ANumber@p4": 617
+      },
+      "ok": true
+    }
+  },
+  "pypdf": "6.17.0",
+  "pdfium": "156.0.8076.0"
+}

@@ -1,0 +1,114 @@
+"""Build the normalized ``ClientProfile`` and reconcile evidence against the intake.
+
+Reconciliation never chooses a winner: if two sources disagree the value becomes a
+``Conflict`` and every downstream stage treats it as unresolved.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+
+from formpilot.loaders.evidence import EvidenceSet, EvidenceValue
+from formpilot.loaders.types import KeySpec
+from formpilot.loaders.xlsx import IntakeData
+from formpilot.models import (
+    ClientProfile,
+    Confidence,
+    Conflict,
+    ConflictingValue,
+    EvidenceDocumentInfo,
+    FieldValue,
+    Scalar,
+    SourceReference,
+)
+
+INTAKE_CONFIDENCE = Confidence(value=None, method="not_scored", reason="Source is manually structured (intake workbook)")
+EVIDENCE_CONFIDENCE = Confidence(value=None, method="not_scored",
+                                 reason="Evidence metadata was manually seeded; no extraction engine scored it")
+
+
+def _digits(v: Scalar) -> str:
+    return re.sub(r"\D", "", str(v)) if v is not None else ""
+
+
+def comparable(key: str, v: Scalar) -> Scalar:
+    """Representation used only for *comparing* sources (never for output)."""
+    if v is None:
+        return None
+    if key in {"a_number"}:
+        return _digits(v).zfill(9)
+    if key in {"ssn", "uscis_account_number", "daytime_phone", "mobile_phone"} or key.endswith("_zip"):
+        return _digits(v)
+    if isinstance(v, str):
+        return re.sub(r"\s+", " ", v).strip().casefold()
+    if isinstance(v, list):
+        return sorted(x.casefold() for x in v)
+    return v
+
+
+# Document-type-specific targets: a permanent resident card shows the name *as on the card*,
+# which is the prior name when the applicant's name has legally changed.
+def _pr_card_target(key: str, profile_values: dict[str, FieldValue]) -> str:
+    changed = profile_values.get("name_changed")
+    if key in {"family_name", "given_name", "middle_name"} and changed is not None and changed.value is True:
+        return f"prior_{key}"
+    return key
+
+
+TARGET_RESOLVERS: dict[str, Callable[[str, dict[str, FieldValue]], str]] = {
+    "permanent_resident_card": _pr_card_target,
+}
+
+
+def evidence_ref(ev: EvidenceValue) -> SourceReference:
+    return SourceReference(kind="evidence", document=ev.filename, doc_id=ev.doc_id, page=ev.page,
+                           location=ev.location, label=f"{ev.doc_type}: {ev.key}", reliability="document_seeded")
+
+
+def build_profile(intake: IntakeData, evidence: EvidenceSet, specs: dict[str, KeySpec]) -> ClientProfile:
+    values: dict[str, FieldValue] = {}
+    for key, spec in specs.items():
+        rv = intake.values.get(key)
+        if rv is None:
+            values[key] = FieldValue(key=key, value=None, value_type=spec.type, confidence=INTAKE_CONFIDENCE)
+            continue
+        src = SourceReference(kind="intake", document=intake.file_name, sheet=rv.sheet, cell=rv.cell, label=rv.label,
+                              reliability="client_reported", location=rv.source_note)
+        values[key] = FieldValue(key=key, value=rv.value, value_type=spec.type, sources=[src],
+                                 parse_error=rv.parse_error, raw=rv.raw, confidence=INTAKE_CONFIDENCE)
+
+    for ev in evidence.values:
+        resolver = TARGET_RESOLVERS.get(ev.doc_type)
+        target = resolver(ev.key, values) if resolver else ev.key
+        fv = values[target]
+        ref = evidence_ref(ev)
+        if ev.parse_error:
+            fv.conflict = fv.conflict or Conflict(key=target, message=f"evidence {ev.doc_id} value unreadable: "
+                                                  f"{ev.parse_error}", values=[ConflictingValue(value=ev.value,
+                                                                                                source=ref)])
+            continue
+        if fv.conflict is not None:
+            fv.conflict = Conflict(key=target, message=fv.conflict.message,
+                                   values=[*fv.conflict.values, ConflictingValue(value=ev.value, source=ref)])
+            continue
+        if not fv.present:
+            if fv.sources:  # intake row exists but is blank: evidence fills it, keeping both refs visible
+                fv.sources = [ref, *fv.sources]
+            else:
+                fv.sources = [ref]
+            fv.value = ev.value
+            fv.confidence = EVIDENCE_CONFIDENCE
+            continue
+        if comparable(target, fv.value) == comparable(target, ev.value):
+            fv.corroborated_by.append(ref)
+            continue
+        fv.conflict = Conflict(
+            key=target,
+            message=f"{fv.sources[0].ref} and {ref.ref} disagree",
+            values=[ConflictingValue(value=fv.value, source=fv.sources[0]), ConflictingValue(value=ev.value, source=ref)],
+        )
+
+    docs = [EvidenceDocumentInfo(id=d.id, filename=d.filename, type=d.type, fictional=d.fictional,
+                                 description=d.description, source_file=src) for d, src in evidence.documents]
+    return ClientProfile(values=values, documents=docs)

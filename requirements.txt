@@ -1,0 +1,15 @@
+# Runtime + dev dependencies (ranges). Exact pins used for reproducibility live in requirements.lock.
+pypdf>=6.0,<7
+openpyxl>=3.1,<4
+pydantic>=2.6,<3
+jinja2>=3.1,<4
+pyyaml>=6.0,<7
+pypdfium2>=4.30
+numpy>=1.26
+pillow>=10
+# dev
+pytest>=8
+mypy>=1.10
+ruff>=0.5
+reportlab>=4
+types-PyYAML

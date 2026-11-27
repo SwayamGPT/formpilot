@@ -1,0 +1,185 @@
+"""High-level operations used by the CLI and the Claude skill: review, approve, fill."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from formpilot import DISCLAIMER
+from formpilot.approval import check_approval_file, create_approval, verify_against
+from formpilot.config import find_root
+from formpilot.coverage import coverage_text
+from formpilot.environment import compare, fingerprint
+from formpilot.errors import FormPilotError
+from formpilot.integrity import sha256_file, sha256_json
+from formpilot.models import ApprovalManifest, ProvenanceState, ReviewPackage, Severity
+from formpilot.pdf_utils import fill_pdf, pdf_values, resolve_checkbox_exports
+from formpilot.publish import Bundle, verify_bundle, write_failure
+from formpilot.render import Renderer, available_renderers, render_pdfium, to_png
+from formpilot.report import render_report
+from formpilot.review_package import build_package, resolve
+from formpilot.verify_pdf import verify
+
+
+def validation_summary(pkg: ReviewPackage) -> dict[str, Any]:
+    by_sheet: dict[str, list[dict[str, Any]]] = {}
+    for r in pkg.body.validation:
+        if r.status is Severity.PASSED:
+            continue
+        sheet = r.source_ref.split("!")[0] if r.source_ref and "!" in r.source_ref else \
+            ("evidence" if r.source_ref else "general")
+        by_sheet.setdefault(sheet, []).append({
+            "status": r.status.value, "category": r.category.value, "rule": r.rule, "cell": r.source_ref,
+            "all_refs": r.source_refs, "message": r.message, "expected": r.expected, "action": r.action,
+            "citation": r.citation, "forceable": r.forceable})
+    return {"package_id": pkg.package_id, "gate": pkg.body.gate.model_dump(mode="json"),
+            "issues_by_sheet": by_sheet, "disclaimer": DISCLAIMER}
+
+
+def review(intake: Path, evidence: Path | None, out_root: Path, *, root: Path | None = None,
+           edition_id: str | None = None, as_of: dt.date | None = None, show_pii: bool = False) -> tuple[Path,
+                                                                                                    ReviewPackage]:
+    root = root or find_root()
+    pkg = build_package(root, intake, evidence, edition_id=edition_id, as_of=as_of)
+    name = f"review-{pkg.package_id}{'-pii' if show_pii else ''}"
+    existing = out_root / name
+    if existing.exists():
+        meta = json.loads((existing / "BUNDLE.json").read_text()) if (existing / "BUNDLE.json").is_file() else {}
+        if meta.get("package_sha256") == pkg.package_sha256:
+            return existing, pkg
+        raise FormPilotError("BUNDLE_EXISTS", f"{existing} exists with different content")
+    r = resolve(root, edition_id)
+    with Bundle(out_root, name, "review") as b:
+        b.write_json("review.json", pkg.model_dump(mode="json"))
+        b.write_json("validation_summary.json", validation_summary(pkg))
+        b.write_json("coverage.json", pkg.body.coverage.model_dump(mode="json"))
+        b.write_text("coverage.txt", coverage_text(pkg.body.coverage, f"{pkg.body.form.form_id} form mapping coverage "
+                                                   f"({pkg.body.form.edition_id})"))
+        pages = render_pdfium(r.form_path)
+        for i, img in enumerate(pages, start=1):
+            to_png(img, b.path(f"pages/page-{i}.png"))
+        b.write_text("report.html", render_report(pkg, stage="review", inventory=r.inventory, page_count=len(pages),
+                                                  show_pii=show_pii, sensitive=r.schema.sensitive_keys()))
+        path = b.commit({"package_id": pkg.package_id, "package_sha256": pkg.package_sha256,
+                         "gate": pkg.body.gate.state.value, "contains_unredacted_pii": show_pii})
+    return path, pkg
+
+
+def approve(review_json: Path, approved_by: str, *, ack_warnings: bool = False, force: bool = False) -> Path:
+    data = json.loads(review_json.read_text())
+    pkg = ReviewPackage.model_validate(data)
+    # The review file itself must be the untampered package it claims to be.
+    if sha256_json(pkg.body) != pkg.package_sha256:
+        raise FormPilotError("APPROVAL_REFUSED", "review.json body does not match its package_sha256 (edited?)")
+    bundle_dir = review_json.parent
+    problems = verify_bundle(bundle_dir)
+    if problems:
+        raise FormPilotError("APPROVAL_REFUSED", f"review bundle is not intact: {problems[0]}")
+    m = create_approval(pkg, approved_by, ack_warnings=ack_warnings, force=force)
+    out = bundle_dir.parent / "approvals" / f"{m.approval_id}.json"
+    out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(m.model_dump_json(indent=2) + "\n")
+    return out
+
+
+def fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer] | None = None,
+         show_pii: bool = False, now: dt.datetime | None = None) -> tuple[Path, dict[str, Any]]:
+    try:
+        return _fill(approval_path, out_root, renderers=renderers, show_pii=show_pii, now=now)
+    except FormPilotError as exc:
+        write_failure(out_root, exc.code, exc.message, {k: v for k, v in exc.details.items()
+                                                        if k in {"component", "reasons", "blocking_rules",
+                                                                 "verification"}})
+        raise
+
+
+def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer] | None, show_pii: bool,
+          now: dt.datetime | None) -> tuple[Path, dict[str, Any]]:
+    m = ApprovalManifest.model_validate_json(approval_path.read_text())
+    check_approval_file(m, now=now)
+    root = Path(m.locator.root)
+    if not (root / "forms" / "manifest.yaml").is_file():
+        root = find_root()
+    evidence = Path(m.locator.evidence_dir) if m.locator.evidence_dir else None
+    rebuilt = build_package(root, Path(m.locator.intake_path), evidence, edition_id=m.locator.edition_id,
+                            as_of=dt.date.fromisoformat(m.validation_as_of))
+    verify_against(m, rebuilt)
+
+    env_now = fingerprint(root)
+    repro = compare(m.environment, env_now)
+    r = resolve(root, m.locator.edition_id)
+    records = rebuilt.body.records
+    values = resolve_checkbox_exports(pdf_values(records), r.inventory)
+    leaked = [x.pdf_field for x in records if x.state is ProvenanceState.HUMAN_REQUIRED and x.pdf_field in values]
+    if leaked:
+        raise FormPilotError("HUMAN_FIELD_VIOLATION", f"human-only fields would be filled: {leaked}")
+    blank_sha_before = sha256_file(r.form_path)
+    renderers = renderers if renderers is not None else available_renderers()
+
+    with Bundle(out_root, rebuilt.package_id, "final") as b:
+        pdf_path = b.path("I-90-filled.pdf")
+        fill_pdf(r.form_path, pdf_path, values, strip_xfa=r.inventory.has_xfa)
+        report = verify(r.form_path, pdf_path, values, records, r.inventory, renderers)
+        renders = report.pop("_renders")
+        if sha256_file(r.form_path) != blank_sha_before:
+            report["ok"] = False
+            report.setdefault("integrity_failures", []).append("original blank form was modified")
+        report["reverification"] = {"performed": "full (levels 1-3)", "reason": "always performed; environment "
+                                    "changed since approval" if repro else "always performed"}
+        if not report["ok"]:
+            raise FormPilotError("VERIFICATION_FAILED", "the filled PDF failed verification; nothing was published",
+                                 details={"verification": _failure_digest(report)})
+
+        approved_at = m.approved_at
+        for rec in records:
+            if rec.review.required:
+                rec.review.status = "approved"
+                rec.review.reason = f"{rec.review.reason} — approved in {m.approval_id} ({approved_at})"
+        audit = {
+            "audit_version": 1,
+            "status": "complete",
+            "generated_at": (now or dt.datetime.now(dt.UTC)).isoformat(timespec="seconds"),
+            "disclaimer": DISCLAIMER,
+            "package": {"package_id": rebuilt.package_id, "package_sha256": rebuilt.package_sha256,
+                        "hashes": rebuilt.hashes.model_dump(), "validation_as_of": rebuilt.body.validation_as_of,
+                        "form": rebuilt.body.form.model_dump(), "mapping": rebuilt.body.mapping.model_dump(),
+                        "inputs": rebuilt.body.inputs.model_dump()},
+            "approval": m.model_dump(mode="json"),
+            "environment": {"at_approval": m.environment, "at_fill": env_now, "reproducibility_warnings": repro},
+            "gate": rebuilt.body.gate.model_dump(mode="json"),
+            "fields": [x.model_dump(mode="json") for x in records],
+            "validation": [x.model_dump(mode="json") for x in rebuilt.body.validation],
+            "coverage": {"status": rebuilt.body.coverage.status, "counts": rebuilt.body.coverage.counts},
+            "verification": report,
+            "evidence_documents": [d.model_dump() for d in rebuilt.body.profile.documents],
+        }
+        b.write_json("audit.json", audit)
+        b.write_json("verification.json", report)
+        b.write_json("validation_summary.json", validation_summary(rebuilt))
+        b.write_json("coverage.json", rebuilt.body.coverage.model_dump(mode="json"))
+        b.write_text("coverage.txt", coverage_text(rebuilt.body.coverage, "I-90 form mapping coverage"))
+        b.write_bytes("approval.json", approval_path.read_bytes())
+        page_imgs = renders.get("pdfium") if show_pii else None
+        for i, img in enumerate(page_imgs or render_pdfium(r.form_path), start=1):
+            to_png(img, b.path(f"pages/page-{i}.png"))
+        b.write_text("report.html", render_report(rebuilt, stage="final", inventory=r.inventory,
+                                                  page_count=r.inventory.page_count, show_pii=show_pii,
+                                                  sensitive=r.schema.sensitive_keys(), approval=m,
+                                                  verification=report, repro=repro, pages_filled=show_pii))
+        path = b.commit({"package_id": rebuilt.package_id, "package_sha256": rebuilt.package_sha256,
+                         "approval_id": m.approval_id, "verification_ok": True,
+                         "reproducibility_warnings": len(repro), "contains_unredacted_pii": show_pii})
+    return path, audit
+
+
+def _failure_digest(report: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for lvl in ("level1_dictionary", "level2_appearance"):
+        out[lvl] = report[lvl]["failures"][:10]
+    out["level3_visual"] = {k: v.get("failures", [])[:10] for k, v in report["level3_visual"].items()}
+    return out
