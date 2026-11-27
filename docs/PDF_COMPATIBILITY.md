@@ -114,7 +114,7 @@ Fewer than two working renderers is itself a verification failure.
 | PDFium (Chromium's engine) | automated, level 3 on every fill | values visible; 0 px changed outside fields on all 7 pages |
 | Poppler | automated, level 3 on every fill | same |
 | PDF.js 4.10.38 (Firefox's engine), `enableXfa: true` | manual check on `PKG-d67053db8dab` | classifies the form as *not pure XFA* and renders the AcroForm layer: 6/6 probe values present in the output (0/6 in the blank) |
-| Adobe Acrobat Reader | manual checks by the repository owner (Acrobat cannot run in the build environment) | full-rewrite output (`PKG-d67053db8dab`): values present but **grey**; incremental-save candidates B and C: **black** (B adopted) |
+| Adobe Acrobat Reader | manual checks by the repository owner (Acrobat cannot run in the build environment) | full-rewrite output (`PKG-d67053db8dab`): values present but **grey**; incremental-save candidates B and C: **black** (B adopted); pipeline output with the fix (`PKG-8f64eba71380`): **black, confirmed** |
 
 Ordering note: the Phase 0 spike ran on the synthetic fixture before any package code was written. The official
 PDF only became available later (committed by the owner), and its spike ran before the official mapping was
