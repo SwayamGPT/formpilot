@@ -93,6 +93,19 @@ Measured on both forms and pinned by tests in `tests/test_pdf_mapping.py`:
 
 Fewer than two working renderers is itself a verification failure.
 
+## Viewer checks on the official output
+
+| Viewer | How | Result |
+|---|---|---|
+| PDFium (Chromium's engine) | automated, level 3 on every fill | values visible; 0 px changed outside fields on all 7 pages |
+| Poppler | automated, level 3 on every fill | same |
+| PDF.js 4.10.38 (Firefox's engine), `enableXfa: true` | manual check on `PKG-d67053db8dab` | classifies the form as *not pure XFA* and renders the AcroForm layer: 6/6 probe values present in the output (0/6 in the blank) |
+| Adobe Acrobat / Reader | **not run**: unavailable in the build environment | unknown, see below |
+
+Ordering note: the Phase 0 spike ran on the synthetic fixture before any package code was written. The official
+PDF only became available later (committed by the owner), and its spike ran before the official mapping was
+written. That spike found the encryption, comb, choice and read-only behaviours listed above.
+
 ## Still open
 
 * **Adobe Acrobat.** Acrobat is XFA-aware, and because the official form's permissions forbid modification the
