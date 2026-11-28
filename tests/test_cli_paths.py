@@ -91,3 +91,34 @@ def test_next_line_uses_windows_quoting_on_windows(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(cli.os, "name", "nt")
     line = cli._shell_line(["formpilot", "approve", r"out\review-PKG-c4a72faa8ea7\review.json", "--by", "<your name>"])
     assert line == r'formpilot approve out\review-PKG-c4a72faa8ea7\review.json --by "<your name>"'
+
+
+def test_ambiguity_lists_newest_first_and_suggests_a_runnable_command(examples: Path, out: Path,
+                                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    import os
+    import time
+
+    _review(examples, out, "name_change", "name_change")
+    [older] = out.glob("review-PKG-*")
+    old = time.time() - 3600
+    os.utime(older / "review.json", (old, old))
+    _review(examples, out)
+    [newer] = [d for d in out.glob("review-PKG-*") if d != older]
+    capsys.readouterr()
+
+    pattern = str(out / "review-PKG-*" / "review.json")
+    assert main(["approve", pattern, "--by", "Swayam"]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("AMBIGUOUS_PATH") and "will not guess" in err
+    assert not (out / "approvals").exists()  # nothing was approved
+    listing = err.split("matches, newest first:")[1]
+    assert listing.index(newer.name) < listing.index(older.name)
+    assert "READY_FOR_REVIEW" in listing and "REVIEW_REQUIRED" in listing
+    [line] = [ln for ln in err.splitlines() if "to use the most recent:" in ln]
+    cmd = shlex.split(line.split("to use the most recent:", 1)[1])
+    assert cmd[0] == "formpilot" and cmd[-2:] == ["--by", "Swayam"]
+    assert main(cmd[1:]) == 0  # run verbatim
+    import json
+
+    [approval] = (out / "approvals").glob("APR-*.json")
+    assert json.loads(approval.read_text(encoding="utf-8"))["package_id"] == newer.name.removeprefix("review-")

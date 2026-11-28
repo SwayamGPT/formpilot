@@ -58,16 +58,40 @@ PATH_ARGS = {"intake": "intake workbook", "evidence": "evidence directory", "rev
 _WILDCARDS = set("*?[")
 
 
-def _resolve_path(arg: Path, what: str) -> Path:
+def _gate_of(path: Path) -> str | None:
+    """Gate state recorded in the bundle that holds ``path`` (for review.json / bundle directories)."""
+    bundle = path if path.is_dir() else path.parent
+    manifest = bundle / "BUNDLE.json"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+    except (OSError, ValueError):
+        return None
+    gate = data.get("gate")
+    return str(gate) if gate else None
+
+
+def _resolve_path(arg: Path, what: str, argv: list[str] | None = None) -> Path:
     text = str(arg)
     if _WILDCARDS & set(text):
-        matches = sorted(glob.glob(text))
+        matches = glob.glob(text)
         if not matches:
             raise FormPilotError("INPUT_NOT_FOUND", f"no {what} matches {text!r}")
         if len(matches) > 1:
-            shown = ", ".join(matches[:5]) + (" ..." if len(matches) > 5 else "")
-            raise FormPilotError("AMBIGUOUS_PATH", f"{len(matches)} files match {text!r} ({shown}); give the exact "
-                                 f"{what} path")
+            # Approval attests to ONE specific package, so never pick for the user; make choosing easy instead.
+            ranked = sorted(matches, key=os.path.getmtime, reverse=True)
+            candidates = []
+            for m in ranked[:5]:
+                when = dt.datetime.fromtimestamp(os.path.getmtime(m)).strftime("%Y-%m-%d %H:%M:%S")
+                gate = _gate_of(Path(m))
+                candidates.append(f"{m}  ({when}{', ' + gate if gate else ''})")
+            if len(ranked) > 5:
+                candidates.append(f"... and {len(ranked) - 5} more")
+            details: dict[str, object] = {"candidates": candidates}
+            if argv is not None:
+                swapped = [ranked[0] if str(Path(a)) == text else a for a in argv]
+                details["suggestion"] = _shell_line(["formpilot", *swapped])
+            raise FormPilotError("AMBIGUOUS_PATH", f"{len(matches)} files match {text!r}; FormPilot will not guess "
+                                 f"which {what} you mean", details=details)
         return Path(matches[0])
     if not arg.exists():
         raise FormPilotError("INPUT_NOT_FOUND", f"{what} not found: {text}")
@@ -271,13 +295,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    args = build_parser().parse_args(raw_argv)
     _setup_logging(args.verbose)
     try:
         for name, what in PATH_ARGS.items():
             value = getattr(args, name, None)
             if value is not None:
-                setattr(args, name, _resolve_path(value, what))
+                setattr(args, name, _resolve_path(value, what, raw_argv))
         rc: int = args.func(args)
         return rc
     except FormPilotError as exc:
@@ -286,6 +311,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  component: {exc.details['component']}", file=sys.stderr)
         for r in list(exc.details.get("reasons", []) or [])[:10]:  # type: ignore[call-overload]
             print(f"  - {scrub(str(r))}", file=sys.stderr)
+        # FormPilot-generated paths and commands are printed verbatim: scrubbing would mangle ids such as
+        # APR-20261127-…, making the suggested command unusable. They contain no applicant data.
+        if exc.details.get("candidates"):
+            print("  matches, newest first:", file=sys.stderr)
+            for c in exc.details["candidates"]:  # type: ignore[attr-defined]
+                print(f"    {c}", file=sys.stderr)
+        if exc.details.get("suggestion"):
+            print(f"  to use the most recent: {exc.details['suggestion']}", file=sys.stderr)
+            print("  (or delete the output folders you no longer need)", file=sys.stderr)
         return 2
     except OSError as exc:  # unreadable/invalid paths: a one-line message, never a traceback
         print(f"INPUT_ERROR: {scrub(str(exc))}", file=sys.stderr)

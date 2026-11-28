@@ -17,14 +17,27 @@ Usage: python examples/make_examples.py [output_dir]   (default: examples/)
 from __future__ import annotations
 
 import datetime as dt
+import io
+import os
+import re
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
-import yaml
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.worksheet.datavalidation import DataValidation
+# openpyxl serialises XML differently when lxml is installed, which would make the workbook bytes (and so every
+# package id) depend on the machine. Force its built-in writer; this must happen before openpyxl is imported.
+os.environ["OPENPYXL_LXML"] = "False"
+
+import openpyxl.xml  # noqa: E402
+import yaml  # noqa: E402
+from openpyxl import Workbook  # noqa: E402
+from openpyxl.styles import Alignment, Font, PatternFill  # noqa: E402
+from openpyxl.worksheet.datavalidation import DataValidation  # noqa: E402
+
+if openpyxl.xml.LXML:
+    raise RuntimeError("openpyxl was imported with lxml before make_examples; generated workbooks would not be "
+                       "reproducible. Import make_examples first, or set OPENPYXL_LXML=False.")
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXED_TIME = dt.datetime(2026, 11, 1, 9, 0, 0)
@@ -123,6 +136,25 @@ def _schema() -> dict[str, Any]:
     return data
 
 
+def _reproducible_zip(data: bytes) -> bytes:
+    """Same workbook data -> same bytes. openpyxl stamps every zip entry with the current time (and the host
+    OS), so regenerating the examples used to change their SHA-256 and therefore every package id."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w") as dst:
+        for item in src.infolist():
+            info = zipfile.ZipInfo(item.filename, date_time=FIXED_TIME.timetuple()[:6])
+            info.compress_type = zipfile.ZIP_STORED  # no dependence on the zlib build (Windows vs Linux)
+            info.create_system = 3  # same value on Windows, macOS and Linux
+            info.external_attr = 0o644 << 16
+            content = src.read(item.filename)
+            if item.filename == "docProps/core.xml":  # openpyxl stamps "modified" with the save time
+                stamp = FIXED_TIME.strftime("%Y-%m-%dT%H:%M:%SZ").encode()
+                content = re.sub(rb"(<dcterms:modified[^>]*>)[^<]*(</dcterms:modified>)", rb"\g<1>" + stamp + rb"\g<2>",
+                                 content)
+            dst.writestr(info, content)
+    return out.getvalue()
+
+
 def write_workbook(path: Path, overrides: dict[str, Any] | None = None) -> Path:
     """Write an intake workbook. ``overrides`` may set a key to a value or to None (blank)."""
     values = {**BASE, **(overrides or {})}
@@ -175,7 +207,9 @@ def write_workbook(path: Path, overrides: dict[str, Any] | None = None) -> Path:
     wb.properties.created = FIXED_TIME
     wb.properties.modified = FIXED_TIME
     path.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(path)
+    buf = io.BytesIO()
+    wb.save(buf)
+    path.write_bytes(_reproducible_zip(buf.getvalue()))
     return path
 
 

@@ -49,3 +49,30 @@ def test_rows_matched_by_key_not_position(root: Path, examples: Path) -> None:
     wb.save(p)
     v = load_intake(p, schema(root)).values["a_number"]
     assert v.cell == "B42" and v.value == "A-000-123-456"
+
+
+def test_example_workbooks_are_reproducible(root: Path, tmp_path: Path) -> None:
+    """Regenerating the examples must not change their bytes, or every package id would change with it."""
+    import datetime as dt
+    import os
+    import time
+
+    import make_examples
+
+    from formpilot.review_package import build_package
+
+    a = make_examples.write_workbook(tmp_path / "a.xlsx")
+    time.sleep(1.1)  # zip timestamps have 2-second resolution; make a real clock difference likely
+    b = make_examples.write_workbook(tmp_path / "b.xlsx")
+    assert a.read_bytes() == b.read_bytes()
+    os.environ.setdefault("FORMPILOT_EDITION", "fixture-2026-11")
+    ids = {build_package(root, p, None, as_of=dt.date(2026, 11, 27)).body.inputs.intake_sha256 for p in (a, b)}
+    assert len(ids) == 1
+
+
+def test_committed_examples_match_the_generator(root: Path, tmp_path: Path) -> None:
+    import make_examples
+
+    make_examples.build_all(tmp_path)
+    for p in sorted((root / "examples").glob("intake_*.xlsx")):
+        assert (tmp_path / p.name).read_bytes() == p.read_bytes(), f"{p.name} is stale: run examples/make_examples.py"
