@@ -313,6 +313,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {scrub(str(r))}", file=sys.stderr)
         # FormPilot-generated paths and commands are printed verbatim: scrubbing would mangle ids such as
         # APR-20261127-…, making the suggested command unusable. They contain no applicant data.
+        verification = exc.details.get("verification")
+        if isinstance(verification, dict):
+            print("  failed checks:", file=sys.stderr)
+            for level, failures in verification.items():
+                items = failures.items() if isinstance(failures, dict) else [(None, failures)]
+                for sub, fl in items:
+                    for f in list(fl or [])[:10]:
+                        print(f"    {level}{'/' + sub if sub else ''}: {scrub(str(f))}", file=sys.stderr)
         if exc.details.get("candidates"):
             print("  matches, newest first:", file=sys.stderr)
             for c in exc.details["candidates"]:  # type: ignore[attr-defined]

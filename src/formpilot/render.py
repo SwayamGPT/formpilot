@@ -9,6 +9,7 @@ The Phase 0 spike showed both draw widget *appearance streams* and neither regen
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -22,6 +23,22 @@ from PIL import Image
 SCALE = 2.0  # 144 dpi
 Gray = npt.NDArray[np.uint8]
 Renderer = Callable[[Path], list[Gray]]
+
+
+POPPLER_ENV = "FORMPILOT_PDFTOPPM"
+POPPLER_HELP = (
+    "Install Poppler and make pdftoppm available: on Windows use `choco install poppler`, `scoop install poppler`, "
+    "`conda install -c conda-forge poppler`, or unzip a release from github.com/oschwartz10612/poppler-windows and "
+    "add its Library\\bin folder to PATH; on macOS `brew install poppler`; on Debian/Ubuntu "
+    "`apt install poppler-utils`. Alternatively set FORMPILOT_PDFTOPPM to the full path of pdftoppm(.exe).")
+
+
+def pdftoppm_path() -> str | None:
+    """The pdftoppm executable: $FORMPILOT_PDFTOPPM if it points to a file, else whatever is on PATH."""
+    explicit = os.environ.get(POPPLER_ENV)
+    if explicit:
+        return explicit if Path(explicit).is_file() else None
+    return shutil.which("pdftoppm")
 
 
 def render_pdfium(path: Path) -> list[Gray]:
@@ -45,9 +62,9 @@ def render_pdfium(path: Path) -> list[Gray]:
 
 
 def render_poppler(path: Path) -> list[Gray]:
-    exe = shutil.which("pdftoppm")
+    exe = pdftoppm_path()
     if exe is None:
-        raise RuntimeError("pdftoppm (poppler-utils) is not installed")
+        raise RuntimeError("pdftoppm (Poppler) is not installed. " + POPPLER_HELP)
     with tempfile.TemporaryDirectory() as td:
         subprocess.run([exe, "-r", str(int(72 * SCALE)), "-gray", "-png", str(path), f"{td}/p"],  # noqa: S603
                        check=True, capture_output=True)
@@ -57,7 +74,7 @@ def render_poppler(path: Path) -> list[Gray]:
 
 def available_renderers() -> dict[str, Renderer]:
     out: dict[str, Renderer] = {"pdfium": render_pdfium}
-    if shutil.which("pdftoppm"):
+    if pdftoppm_path():
         out["poppler"] = render_poppler
     return out
 

@@ -39,7 +39,17 @@ Agent Skill that orchestrates a deterministic Python package.
 
 ## Quick start
 
-Requires Python 3.12+ and Poppler (`pdftoppm`) for the second renderer.
+Requires Python 3.12+ and **Poppler** (`pdftoppm`), the second independent renderer. Poppler isn't a pip
+package. `fill` stops with `RENDERER_MISSING` before filling anything if it can't find it.
+
+| OS | Install Poppler |
+|---|---|
+| Windows | `choco install poppler`, `scoop install poppler`, `conda install -c conda-forge poppler`, or unzip a release from github.com/oschwartz10612/poppler-windows and add its `Library\bin` to `PATH` |
+| macOS | `brew install poppler` |
+| Debian/Ubuntu | `sudo apt install poppler-utils` |
+
+If `pdftoppm` isn't on `PATH`, point `FORMPILOT_PDFTOPPM` at it, e.g. in PowerShell
+`$env:FORMPILOT_PDFTOPPM = "C:\tools\poppler\Library\bin\pdftoppm.exe"`.
 
 ```bash
 pip install -r requirements.lock && pip install --no-deps -e .

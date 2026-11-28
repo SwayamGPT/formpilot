@@ -167,3 +167,49 @@ def test_skill_wrapper_runs(root: Path, examples: Path) -> None:
                            "--as-of", "2026-11-27"], capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr
     assert "READY_FOR_REVIEW" in proc.stdout
+
+
+def test_missing_second_renderer_stops_before_filling(examples: Path, out: Path, monkeypatch: pytest.MonkeyPatch,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    """Windows machines often lack Poppler: say so up front instead of failing verification afterwards."""
+    from formpilot import render
+
+    appr = _approve_clean(examples, out)
+    monkeypatch.setattr(pipeline, "available_renderers", lambda: {"pdfium": render.render_pdfium})
+    assert main(["fill", str(appr), "--out", str(out)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("RENDERER_MISSING") and "pdftoppm" in err and "FORMPILOT_PDFTOPPM" in err
+    assert not list(out.glob("PKG-*")) and not list(out.rglob("*.pdf"))
+    assert json.loads(next(out.glob("failed-*/failure.json")).read_text(encoding="utf-8"))["code"] == "RENDERER_MISSING"
+
+
+def test_pdftoppm_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import shutil
+
+    from formpilot import render
+
+    monkeypatch.setenv("FORMPILOT_PDFTOPPM", str(tmp_path / "missing.exe"))
+    assert render.pdftoppm_path() is None and "poppler" not in render.available_renderers()
+    real = shutil.which("pdftoppm")
+    assert real is not None
+    monkeypatch.setenv("FORMPILOT_PDFTOPPM", real)
+    assert render.pdftoppm_path() == real and "poppler" in render.available_renderers()
+
+
+def test_cli_prints_which_checks_failed(examples: Path, out: Path, monkeypatch: pytest.MonkeyPatch,
+                                        capsys: pytest.CaptureFixture[str]) -> None:
+    appr = _approve_clean(examples, out)
+    real_verify = pipeline.verify
+
+    def failing(*a: Any, **k: Any) -> dict[str, Any]:
+        r = real_verify(*a, **k)
+        r["ok"] = False
+        r["level3_visual"]["poppler"]["failures"].append("injected: value not visible")
+        r["level3_visual"]["poppler"]["ok"] = False
+        return r
+
+    monkeypatch.setattr(pipeline, "verify", failing)
+    assert main(["fill", str(appr), "--out", str(out)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("VERIFICATION_FAILED") and "failed checks:" in err
+    assert "level3_visual/poppler: injected: value not visible" in err

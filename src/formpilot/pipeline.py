@@ -21,7 +21,7 @@ from formpilot.integrity import sha256_file, sha256_json
 from formpilot.models import ApprovalManifest, ProvenanceState, ReviewPackage, Severity
 from formpilot.pdf_utils import FillInfo, fill_pdf, pdf_values, resolve_checkbox_exports
 from formpilot.publish import Bundle, verify_bundle, write_failure
-from formpilot.render import Renderer, available_renderers, render_pdfium, to_png
+from formpilot.render import POPPLER_HELP, Renderer, available_renderers, render_pdfium, to_png
 from formpilot.report import render_report
 from formpilot.review_package import build_package, resolve
 from formpilot.verify_pdf import verify
@@ -124,7 +124,11 @@ def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer]
     if leaked:
         raise FormPilotError("HUMAN_FIELD_VIOLATION", f"human-only fields would be filled: {leaked}")
     blank_sha_before = sha256_file(r.form_path)
-    renderers = renderers if renderers is not None else available_renderers()
+    if renderers is None:
+        renderers = available_renderers()
+        if len(renderers) < 2:  # fail before filling anything, with a fix the user can act on
+            raise FormPilotError("RENDERER_MISSING", "visual verification needs two independent renderers, but "
+                                 "Poppler's pdftoppm was not found. " + POPPLER_HELP)
 
     with Bundle(out_root, rebuilt.package_id, "final") as b:
         pdf_path = b.path("I-90-filled.pdf")

@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import importlib.metadata as md
 import platform
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -23,7 +22,9 @@ def _pkg(name: str) -> str:
 
 
 def poppler_version() -> str:
-    exe = shutil.which("pdftoppm")
+    from formpilot.render import pdftoppm_path
+
+    exe = pdftoppm_path()
     if exe is None:
         return "not-installed"
     proc = subprocess.run([exe, "-v"], capture_output=True, text=True, check=False)  # noqa: S603
