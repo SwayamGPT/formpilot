@@ -13,90 +13,99 @@
     <div class="logo" aria-hidden="true">F</div>
     <div>
       <div class="name">FormPilot</div>
-      <div class="sub" id="formLine">Evidence-grounded form automation</div>
+      <div class="sub" id="formLine">Fills USCIS Form I-90 from a client intake sheet</div>
     </div>
   </div>
-  <div class="health" id="health" aria-live="polite"></div>
-  <div class="top-actions">
-    <button class="btn" id="uploadBtn" type="button">Upload case</button>
-    <div class="menu">
-      <button class="btn" id="scenarioBtn" type="button" aria-haspopup="true" aria-expanded="false">Demo scenarios ▾</button>
-      <div class="menu-list" id="scenarioMenu" role="menu" hidden></div>
-    </div>
-    <button class="btn primary" id="runAllBtn" type="button">Run all demo cases</button>
-  </div>
+  <button class="btn primary" id="demoBtn" type="button">Load demo cases</button>
 </header>
-<div class="banner" id="popplerBanner" hidden></div>
 
 <main class="layout">
-  <section class="col queue-col" aria-labelledby="qTitle">
-    <div class="col-head">
-      <h2 id="qTitle">Work queue</h2>
-      <label class="follow"><input type="checkbox" id="followLive" checked> Follow live</label>
+  <aside class="sidebar" aria-labelledby="casesTitle">
+    <div class="side-head">
+      <h2 id="casesTitle">Cases</h2>
+      <button class="btn small" id="addBtn" type="button">+ Add case</button>
     </div>
-    <div class="dropzone" id="dropzone">
-      <strong>Inbox is watched.</strong> Drop an intake <code>.xlsx</code> here, or into
-      <code id="inboxPath">inbox/</code>. Each case is reviewed automatically.
-    </div>
-    <ul class="queue" id="queue" aria-live="polite"></ul>
-    <div class="feed-head">Activity</div>
-    <ol class="feed" id="feed" aria-live="polite"></ol>
-  </section>
+    <ul class="cases" id="cases" aria-live="polite"></ul>
+    <p class="side-note" id="inboxNote">Drop an intake <code>.xlsx</code> anywhere on this page, or save it into the
+      <span id="inboxPath">inbox</span> folder. New cases are checked automatically.</p>
+  </aside>
 
-  <section class="col pipe-col" aria-labelledby="pTitle">
-    <div class="col-head"><h2 id="pTitle">Pipeline</h2><span class="case-name" id="caseName">No case selected</span></div>
-    <div id="pipeline" class="pipeline"></div>
-    <div id="actions" class="actions"></div>
-  </section>
+  <section class="main" aria-live="polite">
+    <div class="welcome" id="welcome">
+      <h1>From intake sheet to a verified I-90, with a person in control</h1>
+      <p>FormPilot reads a client's intake workbook, checks every value, waits for a person to approve, then fills
+        the official form and verifies it.</p>
+      <ol class="welcome-steps">
+        <li><strong>Read intake</strong><span>every value keeps its source cell</span></li>
+        <li><strong>Check</strong><span>errors and conflicts stop the case</span></li>
+        <li><strong>Approve</strong><span>a person signs off, nothing is automatic</span></li>
+        <li><strong>Generate &amp; verify</strong><span>the PDF is checked 3 ways</span></li>
+      </ol>
+      <button class="btn primary big" id="welcomeDemoBtn" type="button">Load demo cases</button>
+      <p class="fine">Three fictional clients: one clean, one with data-entry errors, one whose documents disagree.</p>
+    </div>
 
-  <section class="col doc-col" aria-labelledby="dTitle">
-    <div class="col-head">
-      <h2 id="dTitle">Case file</h2>
-      <div class="tabs" role="tablist" id="tabs"></div>
-    </div>
-    <div class="doc" id="doc">
-      <div class="empty">
-        <h3>Watch a case go from intake to verified PDF</h3>
-        <ol>
-          <li><strong>Run all demo cases</strong>: five fictional clients land in the inbox and are reviewed automatically.</li>
-          <li>Select the green <strong>READY</strong> case and read its review report (every field shows its source cell).</li>
-          <li><strong>Approve</strong>: the approval is bound to the package's SHA-256.</li>
-          <li><strong>Generate PDF</strong>: the official I-90 is filled and verified three ways before anything is published.</li>
-          <li><strong>Tamper with intake</strong>: change a cell after approval and watch generation refuse.</li>
-        </ol>
-      </div>
-    </div>
+    <article class="case" id="case" hidden>
+      <header class="case-head">
+        <div>
+          <h1 id="caseTitle"></h1>
+          <p class="case-sub" id="caseSub"></p>
+        </div>
+        <span class="status" id="caseStatus"></span>
+      </header>
+
+      <ol class="steps" id="steps"></ol>
+
+      <div class="cta" id="cta"></div>
+
+      <details class="more" id="reportBox">
+        <summary>Review report <span class="fine">every field with its source</span></summary>
+        <div class="more-body"><a class="link" id="reportLink" target="_blank" rel="noopener">Open in a new tab ↗</a>
+          <div class="frame" id="reportFrame"></div></div>
+      </details>
+      <details class="more" id="pdfBox" hidden>
+        <summary>Filled PDF</summary>
+        <div class="more-body"><div class="frame" id="pdfFrame"></div></div>
+      </details>
+      <details class="more" id="techBox">
+        <summary>Technical stages <span class="fine" id="techCount"></span></summary>
+        <div class="more-body">
+          <ol class="stages" id="stages"></ol>
+          <div class="tech-actions" id="techActions"></div>
+        </div>
+      </details>
+    </article>
   </section>
 </main>
 
 <footer class="foot" id="disclaimer"></footer>
 
+<div class="drop-overlay" id="dropOverlay" hidden><div>Drop the intake <code>.xlsx</code> (and any evidence <code>.yaml</code>) to add a case</div></div>
+
 <dialog id="approveDlg" class="dlg">
   <form method="dialog" id="approveForm">
-    <h3>Approve review package</h3>
-    <p class="mono" id="apPkg"></p>
-    <p id="apState"></p>
-    <label class="field">Reviewer name<input id="apBy" required maxlength="120" autocomplete="name" placeholder="Your name"></label>
-    <label class="check"><input type="checkbox" id="apReviewed" required> I reviewed the review report for this package</label>
+    <h3>Approve this case</h3>
+    <p id="apCase"></p>
+    <label class="field">Your name<input id="apBy" required maxlength="120" autocomplete="name" placeholder="e.g. Demo Reviewer"></label>
+    <label class="check"><input type="checkbox" id="apReviewed" required> I reviewed the <a id="apReport" target="_blank" rel="noopener">review report</a></label>
     <label class="check" id="apAckWrap" hidden><input type="checkbox" id="apAck"> <span id="apAckText"></span></label>
-    <p class="fine">The approval is bound to this package's SHA-256 and to each input's hash. Changing the intake,
-      evidence, mapping or form afterwards invalidates it. The name is a recorded label, not proof of identity.</p>
+    <p class="fine">Your approval is locked to exactly this data. If anything changes afterwards, generating the PDF is refused.</p>
     <p class="err" id="apErr" role="alert"></p>
     <div class="dlg-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button>
-      <button class="btn primary" id="apSubmit" value="ok">Approve</button></div>
+      <button class="btn primary" value="ok">Approve</button></div>
   </form>
 </dialog>
 
 <dialog id="uploadDlg" class="dlg">
   <form method="dialog" id="uploadForm">
-    <h3>Upload a case</h3>
-    <label class="field">Case title (optional)<input id="upTitle" maxlength="80" placeholder="e.g. Client 0142"></label>
+    <h3>Add a case</h3>
     <label class="field">Intake workbook (.xlsx)<input id="upIntake" type="file" accept=".xlsx" required></label>
-    <label class="field">Evidence metadata (.yaml, optional)<input id="upEvidence" type="file" accept=".yaml,.yml" multiple></label>
+    <label class="field">Evidence files (.yaml, optional)<input id="upEvidence" type="file" accept=".yaml,.yml" multiple></label>
+    <label class="field">Name (optional)<input id="upTitle" maxlength="80" placeholder="e.g. Client 0142"></label>
     <p class="fine">Files stay on this computer. Macro-enabled workbooks and formulas are rejected.</p>
     <p class="err" id="upErr" role="alert"></p>
     <div class="dlg-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button>
-      <button class="btn primary" value="ok">Upload &amp; review</button></div>
+      <button class="btn primary" value="ok">Add &amp; check</button></div>
   </form>
 </dialog>
 

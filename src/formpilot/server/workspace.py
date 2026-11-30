@@ -40,6 +40,9 @@ SCENARIOS: dict[str, tuple[str, str, str | None, str]] = {
                     "2-year card expiring within 90 days: eligibility flag for attorney review, BLOCKED."),
 }
 
+#: What "Load demo cases" loads: one case to approve and generate, and two the gate must block.
+DEMO_SET = ("clean", "errors", "conflict")
+
 
 def slugify(name: str) -> str:
     s = _SLUG.sub("-", name.lower()).strip("-")

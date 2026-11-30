@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import queue
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -19,14 +20,14 @@ from formpilot import DISCLAIMER, __version__
 from formpilot.config import load_manifest
 from formpilot.environment import poppler_version
 from formpilot.errors import FormPilotError
-from formpilot.progress import FILL_STAGES, REVIEW_STAGES
+from formpilot.progress import FILL_STAGES, REVIEW_STAGES, STEPS
 from formpilot.publish import verify_bundle
 from formpilot.redact import scrub
 from formpilot.render import POPPLER_HELP, available_renderers
 from formpilot.server.events import EventBus
 from formpilot.server.inbox import InboxWatcher
 from formpilot.server.jobs import Jobs
-from formpilot.server.workspace import SCENARIOS, Workspace
+from formpilot.server.workspace import DEMO_SET, SCENARIOS, Workspace
 
 STATIC = Path(__file__).parent / "static"
 
@@ -49,7 +50,6 @@ class ApproveBody(BaseModel):
 
 def create_app(workspace: Path, repo_root: Path, *, watch_interval: float = 1.0,
                start_background: bool = True) -> FastAPI:
-    import logging
 
     logging.getLogger("pypdf").setLevel(logging.ERROR)  # harmless notices while decrypting the official PDF
     ws = Workspace(workspace, repo_root)
@@ -114,6 +114,7 @@ def create_app(workspace: Path, repo_root: Path, *, watch_interval: float = 1.0,
                      "edition_date": edition.edition_date, "official": edition.official},
             "workspace": str(ws.root), "inbox": str(ws.inbox), "disclaimer": DISCLAIMER,
             "stages": {"review": list(REVIEW_STAGES), "fill": [s for s in FILL_STAGES]}, "labels": STAGE_LABELS,
+            "steps": {k: list(v) for k, v in STEPS.items()},
             "scenarios": {k: {"title": v[0], "story": v[3]} for k, v in SCENARIOS.items()},
         }
 
@@ -153,7 +154,7 @@ def create_app(workspace: Path, repo_root: Path, *, watch_interval: float = 1.0,
     # ------------------------------------------------------------------ actions
     @app.post("/api/scenarios/{name}")
     async def add_scenario(name: str) -> dict[str, Any]:
-        names = list(SCENARIOS) if name == "all" else [name]
+        names = list(DEMO_SET) if name == "all" else [name]
         ids = [ws.add_scenario(n) for n in names]
         for cid in ids:
             jobs.enqueue("review", cid)
@@ -209,12 +210,27 @@ def create_app(workspace: Path, repo_root: Path, *, watch_interval: float = 1.0,
     return app
 
 
+class _ClientDisconnectFilter(logging.Filter):
+    """Drop asyncio's report of a browser that closed its connection first.
+
+    On Windows the Proactor event loop logs ``ConnectionResetError: [WinError 10054]`` from
+    ``_call_connection_lost`` whenever a tab reloads or the live event stream reconnects. Nothing failed, so it is
+    noise; every other asyncio error is still shown."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        exc = record.exc_info[1] if record.exc_info else None
+        return not isinstance(exc, ConnectionResetError | ConnectionAbortedError)
+
+
 def serve(host: str, port: int, workspace: Path, repo_root: Path, open_browser: bool) -> None:
     import threading
     import webbrowser
 
     import uvicorn
 
+    asyncio_log = logging.getLogger("asyncio")
+    if not any(isinstance(f, _ClientDisconnectFilter) for f in asyncio_log.filters):
+        asyncio_log.addFilter(_ClientDisconnectFilter())
     app = create_app(workspace, repo_root)
     url = f"http://{host}:{port}/"
     if open_browser:

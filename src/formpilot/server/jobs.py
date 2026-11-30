@@ -22,12 +22,17 @@ class Jobs:
         self.queue: queue.Queue[tuple[str, str] | None] = queue.Queue()
         self.pending: set[tuple[str, str]] = set()
         self.thread = threading.Thread(target=self._loop, name="formpilot-jobs", daemon=True)
+        self._stopping = threading.Event()
 
     def start(self) -> None:
         self.thread.start()
 
-    def stop(self) -> None:
+    def stop(self, timeout: float = 60) -> None:
+        """Finish the current job, skip the rest (they are re-queued on the next start), then stop."""
+        self._stopping.set()
         self.queue.put(None)
+        if self.thread.is_alive():
+            self.thread.join(timeout)
 
     def idle(self) -> bool:
         return not self.pending
@@ -61,7 +66,7 @@ class Jobs:
     def _loop(self) -> None:
         while True:
             item = self.queue.get()
-            if item is None:
+            if item is None or self._stopping.is_set():
                 return
             kind, case_id = item
             try:

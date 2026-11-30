@@ -1,7 +1,8 @@
 "use strict";
-/* FormPilot dashboard. Data is only ever inserted with textContent (case titles come from file names). */
+/* FormPilot dashboard: a guided 4-step view of each case.
+   Data is only ever inserted with textContent (case titles come from file names). */
 
-const S = { health: null, cases: new Map(), selected: null, tab: {}, fresh: new Set() };
+const S = { health: null, cases: new Map(), selected: null, want: null, summaries: new Map() };
 const $ = (id) => document.getElementById(id);
 
 function h(tag, attrs = {}, ...kids) {
@@ -27,76 +28,205 @@ async function api(path, opts = {}) {
 function toast(msg, kind = "") {
   const t = h("div", { class: `toast ${kind}`, role: "status" }, msg);
   $("toasts").append(t);
-  setTimeout(() => t.remove(), kind === "err" ? 9000 : 5000);
+  setTimeout(() => t.remove(), kind === "err" ? 9000 : 6000);
 }
 
-const STATE_LABEL = { READY_FOR_REVIEW: "READY", REVIEW_REQUIRED: "REVIEW", BLOCKED: "BLOCKED", APPROVED: "APPROVED",
-  VERIFIED: "VERIFIED", FAILED: "FAILED", INPUT_ERROR: "INPUT ERROR", QUEUED: "QUEUED", REVIEWING: "REVIEWING",
-  GENERATING: "GENERATING" };
-const chip = (state) => h("span", { class: `chip ${state}` }, STATE_LABEL[state] || state);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const clock = (ts) => new Date((ts || Date.now() / 1000) * 1000).toLocaleTimeString([], { hour12: false });
+const RUNNING = new Set(["QUEUED", "REVIEWING", "GENERATING"]);
 
-// ------------------------------------------------------------------ health / top bar
-function renderHealth() {
-  const hl = S.health;
-  const pills = [
-    h("span", { class: "pill ok" }, h("span", { class: "dot" }), "PDFium"),
-    h("span", { class: `pill ${hl.renderers.includes("poppler") ? "ok" : "bad"}` }, h("span", { class: "dot" }),
-      hl.renderers.includes("poppler") ? `Poppler ${hl.poppler}` : "Poppler missing"),
-    h("span", { class: "pill", id: "busyPill" }, h("span", { class: "dot" }), "Idle"),
-  ];
-  $("health").replaceChildren(...pills);
-  const f = hl.form;
-  $("formLine").textContent = `USCIS ${f.id} · ${f.official ? `official edition ${f.edition_date}` : "synthetic test form"}` +
-    " · local only, no data leaves this machine";
-  const parts = hl.inbox.split(/[\\/]/).filter(Boolean);
-  $("inboxPath").textContent = `…/${parts.slice(-2).join("/")}/`;
-  $("inboxPath").title = hl.inbox;
-  $("disclaimer").textContent = hl.disclaimer;
-  const banner = $("popplerBanner");
-  banner.hidden = hl.can_generate;
-  banner.textContent = hl.can_generate ? "" : `PDF generation is disabled: the second renderer is missing. ${hl.poppler_help}`;
-  const menu = $("scenarioMenu");
-  menu.replaceChildren(...Object.entries(hl.scenarios).map(([key, s]) =>
-    h("button", { type: "button", role: "menuitem", onclick: () => runScenario(key) }, s.title, h("small", {}, s.story))));
+// Plain-language status for each case state: [label, tone]
+const STATUS = {
+  QUEUED: ["Waiting…", "run"], REVIEWING: ["Checking…", "run"], GENERATING: ["Generating PDF…", "run"],
+  READY_FOR_REVIEW: ["Ready for your approval", "human"], REVIEW_REQUIRED: ["Needs your review", "warn"],
+  BLOCKED: ["Needs fixes", "err"], APPROVED: ["Approved, ready to generate", "human"], VERIFIED: ["PDF ready", "ok"],
+  FAILED: ["Stopped", "err"], INPUT_ERROR: ["Can't read this file", "err"],
+};
+function status(c) {
+  if (c.state === "FAILED" && c.error && c.error.code === "APPROVAL_INVALIDATED") return ["Refused: changed after approval", "err"];
+  return STATUS[c.state] || [c.state, "idle"];
 }
 
-function setBusy(busy) {
-  const p = $("busyPill");
-  if (!p) return;
-  p.className = `pill ${busy ? "busy" : ""}`;
-  p.lastChild.textContent = busy ? "Processing" : "Idle";
+// Plain-language explanations for error codes (the code itself is shown underneath, small)
+function explain(err) {
+  if (!err) return "";
+  switch (err.code) {
+    case "APPROVAL_INVALIDATED":
+      return "The intake changed after it was approved, so nothing was generated. This is the integrity check doing its job.";
+    case "RENDERER_MISSING": return "Poppler isn't installed on this computer, so the PDF can't be double-checked yet.";
+    case "VERIFICATION_FAILED": return "The filled PDF failed a check, so it was not released.";
+    case "APPROVAL_EXPIRED": return "The approval has expired. Approve the case again.";
+    case "INPUT_REJECTED": case "MACRO_CONTENT_REJECTED": case "FORMULA_NOT_ALLOWED": case "INPUT_TOO_LARGE":
+      return "This file couldn't be read safely.";
+    default: return err.message || "Something went wrong.";
+  }
 }
 
-// ------------------------------------------------------------------ queue
-function renderQueue() {
-  const list = [...S.cases.values()].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
-  $("queue").replaceChildren(...list.map((c) => {
-    const meta = [];
-    if (c.counts && c.counts.errors !== undefined) meta.push(plural(c.counts.errors, "error"), plural(c.counts.warnings, "warning"));
-    if (c.has_evidence) meta.push("evidence ✓");
-    if (c.inputs_changed_after_approval) meta.push("⚠ intake changed after approval");
-    const li = h("li", { class: `q-item ${c.id === S.selected ? "sel" : ""} ${S.fresh.has(c.id) ? "fresh" : ""}`,
-      tabindex: "0", "aria-selected": c.id === S.selected ? "true" : "false",
-      onclick: () => select(c.id), onkeydown: (e) => { if (e.key === "Enter") select(c.id); } },
-      h("span", { class: "q-title", title: c.title }, c.title), chip(c.state),
-      h("span", { class: "q-meta" }, h("span", { class: "mono" }, c.package_id || c.id), ...meta.map((m) => h("span", {}, m))));
-    return li;
+// ------------------------------------------------------------------ sidebar
+function renderSidebar() {
+  const list = [...S.cases.values()].sort((a, b) => a.title.localeCompare(b.title));  // stable order
+  $("cases").replaceChildren(...list.map((c) => {
+    const [label, tone] = status(c);
+    const sel = c.id === S.selected;
+    return h("li", { class: `case-item tone-${tone} ${sel ? "sel" : ""}`, tabindex: "0", role: "button",
+      "aria-current": sel ? "true" : null, onclick: () => select(c.id),
+      onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(c.id); } } },
+      h("span", { class: "dot", "aria-hidden": "true" }), h("span", { class: "t", title: c.title }, c.title),
+      h("span", { class: "s" }, c.inputs_changed_after_approval && c.state !== "FAILED" ? "Changed after approval" : label));
   }));
-  S.fresh.clear();
-  const sel = $("queue").querySelector(".q-item.sel");
-  if (sel && window.matchMedia("(min-width: 1100px)").matches) sel.scrollIntoView({ block: "nearest" });
-  if (!list.length) $("queue").append(h("li", { class: "fine", style: "padding:8px 10px" }, "No cases yet."));
+  if (!list.length) $("cases").append(h("li", { class: "empty-list" }, "No cases yet."));
 }
 
-function feed(text, kind = "", at) {
-  const li = h("li", {}, h("time", {}, clock(at)), h("span", { class: kind }, text));
-  $("feed").prepend(li);
-  while ($("feed").children.length > 60) $("feed").lastChild.remove();
+// ------------------------------------------------------------------ the 4 steps
+function agg(c, ids) {
+  const st = ids.map((id) => (c.stages || {})[id]).filter(Boolean);
+  if (st.some((s) => s.status === "failed")) return "failed";
+  if (st.some((s) => s.status === "running")) return "running";
+  if (ids.length && st.length === ids.length && st.every((s) => s.status === "done")) return "done";
+  return st.length ? "running" : "pending";
+}
+function current(c, ids) {
+  const id = ids.find((i) => (c.stages || {})[i] && c.stages[i].status === "running")
+    || ids.find((i) => !(c.stages || {})[i]);
+  return id ? `${S.health.labels[id] || id}…` : "Working…";
+}
+const failedStage = (c, ids) => ids.find((i) => (c.stages || {})[i] && c.stages[i].status === "failed");
+
+function stepRead(c) {
+  const ids = S.health.steps.read, a = agg(c, ids), st = c.stages || {};
+  if (c.state === "INPUT_ERROR" || a === "failed") return { tone: "err", icon: "✗", sum: explain(c.error), code: c.error && c.error.code };
+  if (a === "running" || (c.state === "REVIEWING" && a === "pending")) return { tone: "run", spin: true, sum: current(c, ids) };
+  if (a === "done") {
+    const docs = st.load_evidence && st.load_evidence.documents;
+    return { tone: "ok", icon: "✓", sum: `${plural(st.load_intake.values, "value")} read from the workbook` +
+      `${docs ? `, cross-checked against ${plural(docs, "evidence document")}` : ""}` +
+      `, mapped to ${plural(st.map_fields.filled, "form field")}.` };
+  }
+  return { tone: "idle", icon: "1", sum: c.state === "QUEUED" ? "Waiting in line…" : "" };
 }
 
-// ------------------------------------------------------------------ pipeline
+function stepCheck(c) {
+  const ids = S.health.steps.check, a = agg(c, ids), counts = c.counts || {};
+  if (a === "failed") return { tone: "err", icon: "✗", sum: explain(c.error), code: c.error && c.error.code };
+  if (a === "running") return { tone: "run", spin: true, sum: current(c, ids) };
+  if (a !== "done") return { tone: "idle", icon: "2", sum: "" };
+  const gate = (c.stages.gate && c.stages.gate.state) || c.state;
+  if (gate === "BLOCKED") return { tone: "err", icon: "✗", problems: true,
+    sum: `${plural(counts.errors || 0, "problem")} to fix before this case can go further.` };
+  if (gate === "REVIEW_REQUIRED") return { tone: "warn", icon: "!", problems: true,
+    sum: `No errors, but ${plural(counts.warnings || 0, "warning")} need a person to confirm.` };
+  return { tone: "ok", icon: "✓", sum: "No problems found. Every filled field is traced to its source." };
+}
+
+function stepApprove(c) {
+  if (c.approval_id) return { tone: "ok", icon: "✓", sum: `Approved by ${c.approved_by}.` };
+  if (c.state === "READY_FOR_REVIEW" || c.state === "REVIEW_REQUIRED")
+    return { tone: "human", icon: "3", sum: "Waiting for you. Look over the review report, then approve." };
+  if (c.state === "BLOCKED") return { tone: "idle", icon: "3", sum: "Not possible until the problems are fixed." };
+  return { tone: "idle", icon: "3", sum: "" };
+}
+
+function stepGenerate(c) {
+  const ids = S.health.steps.generate, a = agg(c, ids);
+  if (c.state === "VERIFIED") return { tone: "ok", icon: "✓",
+    sum: "Official PDF filled and verified 3 ways: values read back, appearance checked, and two independent renderers." };
+  if (c.state === "GENERATING" || a === "running") return { tone: "run", spin: true, sum: current(c, ids) };
+  if (c.state === "FAILED") {
+    const where = failedStage(c, ids);
+    return { tone: "err", icon: "✗", sum: explain(c.error),
+      code: c.error ? `${c.error.code}${where ? ` at "${S.health.labels[where]}"` : ""}` : null };
+  }
+  if (c.state === "APPROVED") return { tone: "idle", icon: "4", sum: S.health.can_generate ? "Ready when you are."
+    : "Needs Poppler on this computer to double-check the PDF (see the README)." };
+  return { tone: "idle", icon: "4", sum: "" };
+}
+
+function problemsList(c, tone) {
+  const ul = h("ul", { class: "problems" });
+  if (!c.review_dir) return ul;
+  let p = S.summaries.get(c.review_dir);
+  if (!p) {
+    p = fetch(`/files/${c.review_dir}/validation_summary.json`).then((r) => r.json()).catch(() => null);
+    S.summaries.set(c.review_dir, p);
+  }
+  p.then((sum) => {
+    if (!sum) return;
+    const all = Object.values(sum.issues_by_sheet || {}).flat()
+      .sort((x, y) => (x.status === "error" ? 0 : 1) - (y.status === "error" ? 0 : 1));
+    const shown = all.slice(0, 4);
+    ul.replaceChildren(...shown.map((i) => h("li", { class: `tone-${i.status === "error" ? "err" : "warn"}` },
+      h("span", { class: "cell" }, i.cell || ""), i.message, i.action ? h("span", { class: "act" }, `→ ${i.action}`) : null)));
+    if (all.length > shown.length) ul.append(h("li", { class: `tone-${tone}` }, `+ ${all.length - shown.length} more in the review report`));
+  });
+  return ul;
+}
+
+function renderSteps(c) {
+  const defs = [["Read intake", stepRead(c)], ["Check", stepCheck(c)], ["Approve", stepApprove(c)],
+    ["Generate & verify", stepGenerate(c)]];
+  $("steps").replaceChildren(...defs.map(([title, d]) => h("li", { class: `step tone-${d.tone}` },
+    h("span", { class: "ic", "aria-hidden": "true" }, d.spin ? h("span", { class: "spin" }) : d.icon),
+    h("div", { class: "ttl" }, title, title === "Approve" ? h("small", {}, "a person, never the software") : null),
+    h("div", { class: "sum" }, d.sum || " ", d.code ? h("span", { class: "code" }, d.code) : null),
+    d.problems ? problemsList(c, d.tone) : null)));
+}
+
+// ------------------------------------------------------------------ the one next action
+function renderCta(c) {
+  const a = [];
+  const tamper = () => h("button", { class: "btn link", type: "button", onclick: () => act(c, "tamper") }, "Try to tamper with the intake");
+  if (c.inputs_changed_after_approval && c.state !== "FAILED")
+    a.push(h("div", { class: "notice" }, "The intake changed after approval. Generating the PDF will be refused."));
+  switch (c.state) {
+    case "READY_FOR_REVIEW": case "REVIEW_REQUIRED":
+      a.push(h("button", { class: "btn primary big", type: "button", onclick: () => openApprove(c) }, "Review & approve"));
+      a.push(h("button", { class: "btn", type: "button", onclick: () => showReport(c) }, "Open review report"));
+      break;
+    case "BLOCKED":
+      a.push(h("button", { class: "btn primary big", type: "button", onclick: () => showReport(c, "#is") }, "See what to fix"));
+      a.push(h("p", { class: "hint" }, "Correct the listed cells in the workbook and save it into the inbox again: it is re-checked automatically."));
+      break;
+    case "APPROVED":
+      a.push(h("button", { class: "btn primary big", type: "button", disabled: !S.health.can_generate,
+        onclick: () => act(c, "fill") }, "Generate PDF"));
+      a.push(tamper());
+      a.push(h("p", { class: "hint" }, "Demo: “tamper” changes one cell after approval, to show the PDF is then refused."));
+      break;
+    case "VERIFIED":
+      a.push(h("a", { class: "btn primary big", href: `/files/${c.bundle_dir}/I-90-filled.pdf`, target: "_blank", rel: "noopener" }, "Open PDF"));
+      a.push(h("a", { class: "btn", href: `/files/${c.bundle_dir}/audit.json`, download: "" }, "Download audit trail"));
+      a.push(tamper());
+      break;
+    case "FAILED": case "INPUT_ERROR":
+      a.push(h("button", { class: "btn primary big", type: "button", onclick: () => act(c, "rereview") }, "Check again"));
+      if (c.error && c.error.code === "APPROVAL_INVALIDATED")
+        a.push(h("p", { class: "hint" }, "Checking again builds a new review package from the changed intake. It needs a fresh approval."));
+      break;
+    default: break;
+  }
+  $("cta").replaceChildren(...a);
+  $("cta").hidden = !a.length;
+}
+
+// ------------------------------------------------------------------ details: report, PDF, technical stages
+function frameIn(box, holder, src, title) {
+  holder.dataset.src = src;
+  if (!box.open) return;
+  const cur = holder.querySelector("iframe");
+  if (!cur || cur.dataset.src !== src) holder.replaceChildren(h("iframe", { title, src, "data-src": src }));
+}
+
+function reportSrc(c) {
+  if (c.state === "VERIFIED" && c.bundle_dir) return `/files/${c.bundle_dir}/report.html`;
+  return c.review_dir ? `/files/${c.review_dir}/report.html` : null;
+}
+
+function showReport(c, anchor = "") {
+  const box = $("reportBox");
+  box.open = true;
+  frameIn(box, $("reportFrame"), reportSrc(c) + anchor, `${c.title}: review report`);
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function fmt(stage, s) {
   if (!s) return "";
   if (s.status === "failed") return `${s.code || "FAILED"}: ${s.error || "check failed"}`;
@@ -105,158 +235,108 @@ function fmt(stage, s) {
   switch (stage) {
     case "load_intake": return `${n(s.values)} values · sha ${s.sha || ""}`;
     case "load_evidence": return s.documents ? `${plural(s.documents, "document")} · ${plural(s.values, "value")}` : "no evidence supplied";
-    case "normalize": return `${n(s.corroborated)} corroborated by evidence · ${n(s.conflicts)} conflicts`;
-    case "map_fields": return `${n(s.fields)} fields mapped · ${n(s.filled)} will be filled`;
+    case "normalize": return `${n(s.corroborated)} corroborated · ${n(s.conflicts)} conflicts`;
+    case "map_fields": return `${n(s.fields)} fields mapped · ${n(s.filled)} filled`;
     case "validate": return `${n(s.rules)} checks · ${plural(n(s.errors), "error")} · ${plural(n(s.warnings), "warning")}`;
     case "coverage": return `${s.coverage} · ${n(s.fields)} PDF fields · ${n(s.unmapped)} unmapped`;
     case "gate": return s.state ? s.state.replaceAll("_", " ") : "";
     case "package_hash": return s.package_id || "";
     case "publish_review": return "review report published";
-    case "check_approval": return `${s.approval_id || ""} · approved by ${s.approved_by || "?"}`;
-    case "rehash_inputs": return `inputs identical to the approved package`;
+    case "check_approval": return `${s.approval_id || ""} · ${s.approved_by || "?"}`;
+    case "rehash_inputs": return "inputs identical to the approved package";
     case "fill_pdf": return `${n(s.fields)} fields · ${s.mode} save${s.signature_kept ? " · Adobe signature intact" : ""}`;
-    case "verify_l1": return `${n(s.checked)} field values read back`;
-    case "verify_l2": return `${n(s.widgets)} appearance streams checked`;
-    case "verify_l3_pdfium": case "verify_l3_poppler":
-      return `${n(s.filled)} filled regions visible · ${n(s.outside_px)} px changed elsewhere`;
-    case "publish_bundle": return `${s.bundle || ""} published (atomic)`;
+    case "verify_l1": return `${n(s.checked)} values read back`;
+    case "verify_l2": return `${n(s.widgets)} appearance streams`;
+    case "verify_l3_pdfium": case "verify_l3_poppler": return `${n(s.filled)} regions visible · ${n(s.outside_px)} px changed elsewhere`;
+    case "publish_bundle": return `${s.bundle || ""} (atomic)`;
     default: return "";
   }
 }
 
-function stageRow(id, c) {
-  const st = (c && c.stages && c.stages[id]) || null;
-  const status = st ? st.status : "pending";
-  return h("div", { class: `stage ${status}`, "data-stage": id },
-    h("span", { class: "ic", "aria-hidden": "true" }),
-    h("span", { class: "lbl" }, S.health.labels[id] || id),
-    h("span", { class: "ms" }, st && st.ms !== undefined ? `${st.ms} ms` : ""),
-    h("span", { class: "res" }, fmt(id, st)));
+const ICON = { done: ["✓", "ok"], failed: ["✗", "err"], running: ["…", "run"], pending: ["○", "idle"] };
+function renderTech(c) {
+  const row = (id) => {
+    const s = (c.stages || {})[id];
+    const [ic, tone] = ICON[s ? s.status : "pending"] || ICON.pending;
+    return h("li", { class: `tone-${tone}` }, h("span", { class: "k" }, ic), h("span", {}, S.health.labels[id] || id),
+      h("span", { class: "ms" }, s && s.ms !== undefined ? `${s.ms} ms` : ""), h("span", { class: "r" }, fmt(id, s)));
+  };
+  const all = [...S.health.stages.review, ...S.health.stages.fill];
+  const done = all.filter((id) => (c.stages || {})[id] && c.stages[id].status === "done").length;
+  $("techCount").textContent = `${done} of ${all.length} done`;
+  $("stages").replaceChildren(h("li", { class: "grp" }, "Automated review"), ...S.health.stages.review.map(row),
+    h("li", { class: "grp" }, "Generate & verify (after approval)"), ...S.health.stages.fill.map(row));
+  const acts = [];
+  if (c.state === "VERIFIED") acts.push(h("button", { class: "btn small", type: "button", onclick: () => verifyBundle(c) }, "Re-check output hashes"));
+  if (c.package_id) acts.push(h("span", { class: "fine mono" }, c.package_id));
+  $("techActions").replaceChildren(...acts);
 }
 
-function renderPipeline() {
+// ------------------------------------------------------------------ render
+function renderCase() {
   const c = S.cases.get(S.selected);
-  $("caseName").textContent = c ? c.title : "No case selected";
-  const box = $("pipeline");
-  if (!c) { box.replaceChildren(h("p", { class: "fine" }, "Select a case, or run the demo cases.")); $("actions").replaceChildren(); return; }
-  const gateState = c.stages && c.stages.gate && c.stages.gate.state;
-  let gate;
-  if (c.approval_id) gate = h("div", { class: "gate-node done" }, h("strong", {}, "✓ Human approval"),
-    `${c.approved_by} · ${c.approval_id} · bound to ${c.package_id}`);
-  else if (c.state === "BLOCKED") gate = h("div", { class: "gate-node blocked" }, h("strong", {}, "Human approval: not possible"),
-    "The gate blocked this package. Fix the intake; the inbox re-reviews it automatically.");
-  else if (gateState) gate = h("div", { class: "gate-node" }, h("strong", {}, "Waiting for a human"),
-    "Read the report, then approve. Software never approves or signs.");
-  else gate = h("div", { class: "gate-node" }, h("strong", {}, "Human approval"), "After the automated review.");
-  box.replaceChildren(
-    h("div", { class: "phase" }, "Automated review"), ...S.health.stages.review.map((id) => stageRow(id, c)),
-    h("div", { class: "phase" }, "Human in the loop"), gate,
-    h("div", { class: "phase" }, "Generate & verify"), ...S.health.stages.fill.map((id) => stageRow(id, c)));
-  renderActions(c);
+  $("welcome").hidden = !!c;
+  $("case").hidden = !c;
+  if (!c) return;
+  const [label, tone] = status(c);
+  $("caseTitle").textContent = c.title;
+  const when = c.updated_at ? new Date(c.updated_at) : null;
+  $("caseSub").textContent = [c.package_id ? `Package ${c.package_id}` : null,
+    when && !Number.isNaN(when.getTime()) ? `updated ${when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : null]
+    .filter(Boolean).join(" · ");
+  $("caseStatus").className = `status tone-${tone}`;
+  $("caseStatus").textContent = label;
+  renderSteps(c);
+  renderCta(c);
+  renderTech(c);
+  const src = reportSrc(c);
+  $("reportBox").hidden = !src;
+  if (src) { $("reportLink").href = src; frameIn($("reportBox"), $("reportFrame"), src, `${c.title}: review report`); }
+  const pdf = c.state === "VERIFIED" && c.bundle_dir ? `/files/${c.bundle_dir}/I-90-filled.pdf` : null;
+  $("pdfBox").hidden = !pdf;
+  if (pdf) frameIn($("pdfBox"), $("pdfFrame"), pdf, `${c.title}: filled PDF`);
 }
 
-function renderActions(c) {
-  const a = [];
-  const can = S.health.can_generate;
-  if (c.error) a.push(h("div", { class: "notice" }, `${c.error.code}: ${c.error.message}`));
-  if (c.inputs_changed_after_approval && c.state !== "FAILED")
-    a.push(h("div", { class: "notice warn" }, "The intake changed after approval. Generating the PDF will be refused."));
-  switch (c.state) {
-    case "READY_FOR_REVIEW": case "REVIEW_REQUIRED":
-      a.push(h("button", { class: "btn human", type: "button", onclick: () => openApprove(c) }, "Approve…"));
-      a.push(h("p", { class: "hint" }, c.state === "REVIEW_REQUIRED"
-        ? "Warnings need a human decision: check them in the report before approving."
-        : "All checks passed. Review the report, then approve."));
-      break;
-    case "BLOCKED":
-      a.push(h("p", { class: "hint" }, `${plural(c.counts.errors || 0, "blocking issue")}. See "Issues & corrections" in the report; each names the cell to fix.`));
-      break;
-    case "APPROVED":
-      a.push(h("button", { class: "btn primary", type: "button", disabled: !can, onclick: () => act(c, "fill") }, "Generate PDF"));
-      a.push(h("button", { class: "btn danger", type: "button", onclick: () => act(c, "tamper") }, "Tamper with intake"));
-      if (!can) a.push(h("p", { class: "hint" }, "Install Poppler to enable PDF generation (see the banner)."));
-      break;
-    case "VERIFIED":
-      a.push(h("a", { class: "btn good", href: `/files/${c.bundle_dir}/I-90-filled.pdf`, download: "" }, "Download PDF"));
-      a.push(h("a", { class: "btn", href: `/files/${c.bundle_dir}/audit.json`, download: "" }, "Audit JSON"));
-      a.push(h("button", { class: "btn", type: "button", onclick: () => verifyBundle(c) }, "Verify bundle"));
-      a.push(h("button", { class: "btn danger", type: "button", onclick: () => act(c, "tamper") }, "Tamper with intake"));
-      break;
-    case "FAILED": case "INPUT_ERROR":
-      a.push(h("button", { class: "btn", type: "button", onclick: () => act(c, "rereview") }, "Review again"));
-      if (c.error && c.error.code === "APPROVAL_INVALIDATED")
-        a.push(h("p", { class: "hint" }, "Integrity check working as designed: the approved package no longer matches the inputs, so nothing was generated."));
-      break;
-    default:
-      a.push(h("p", { class: "hint" }, "Working… stages update live."));
-  }
-  $("actions").replaceChildren(...a);
+function renderAll() { renderSidebar(); renderCase(); }
+function select(id) {
+  if (S.selected !== id) { $("reportBox").open = false; $("pdfBox").open = false;
+    $("reportFrame").replaceChildren(); $("pdfFrame").replaceChildren(); }
+  S.selected = id; S.want = null; renderAll();
 }
-
-// ------------------------------------------------------------------ document
-function renderDoc() {
-  const c = S.cases.get(S.selected);
-  const tabs = [];
-  if (c && c.review_dir) tabs.push(["review", "Review report", `/files/${c.review_dir}/report.html`]);
-  if (c && c.bundle_dir && c.state === "VERIFIED") {
-    tabs.push(["final", "Final report", `/files/${c.bundle_dir}/report.html`]);
-    tabs.push(["pdf", "Filled PDF", `/files/${c.bundle_dir}/I-90-filled.pdf`]);
-  }
-  if (!tabs.length) {
-    $("tabs").replaceChildren();
-    $("doc").replaceChildren(h("div", { class: "empty" }, h("h3", {}, c ? c.title : "No case selected"),
-      h("p", { class: "fine" }, c ? (c.error ? `${c.error.code}: ${c.error.message}`
-        : "The review report appears here as soon as the automated review finishes.")
-        : "Select a case, or run the demo cases.")));
-    return;
-  }
-  let want = S.tab[c.id] || (tabs.find((t) => t[0] === "final") ? "final" : "review");
-  if (!tabs.find((t) => t[0] === want)) want = tabs[0][0];
-  const [, , src] = tabs.find((t) => t[0] === want);
-  $("tabs").replaceChildren(...tabs.map(([key, label]) => h("button", { class: "tab", role: "tab", type: "button",
-    "aria-selected": key === want ? "true" : "false", onclick: () => { S.tab[c.id] = key; renderDoc(); } }, label)));
-  const doc = $("doc");
-  const cur = doc.querySelector("iframe");
-  if (!cur || cur.dataset.src !== src) {
-    const frame = h("iframe", { title: `${c.title}: ${want}`, src, "data-src": src });
-    doc.replaceChildren(frame);
-  }
-}
-
-function renderAll() { renderQueue(); renderPipeline(); renderDoc(); }
-function select(id) { S.selected = id; renderAll(); }
 
 // ------------------------------------------------------------------ actions
-async function runScenario(key) {
-  $("scenarioMenu").hidden = true; $("scenarioBtn").setAttribute("aria-expanded", "false");
-  try { const r = await api(`/api/scenarios/${key}`, { method: "POST" }); feed(`Dropped ${plural(r.cases.length, "case")} into the inbox`); }
-  catch (e) { toast(`${e.code}: ${e.message}`, "err"); }
+async function loadDemo() {
+  try {
+    const r = await api("/api/scenarios/all", { method: "POST" });
+    S.want = r.cases[0];
+    if (S.cases.has(S.want)) select(S.want);
+    toast(`${plural(r.cases.length, "demo case")} added. Each is checked automatically.`);
+  } catch (e) { toast(`${e.code}: ${e.message}`, "err"); }
 }
 
 async function act(c, what) {
   try {
     if (what === "tamper") {
       const r = await api(`/api/cases/${c.id}/tamper`, { method: "POST" });
-      toast(`Intake edited after approval (${r.changed}). Generation should now be refused.`);
+      toast(`Changed ${r.changed} after approval. Trying to generate again…`);
     } else await api(`/api/cases/${c.id}/${what}`, { method: "POST" });
-  } catch (e) { toast(`${e.code}: ${e.message}`, "err"); }
+  } catch (e) { toast(explain(e) === e.message ? `${e.code}: ${e.message}` : explain(e), "err"); }
 }
 
 async function verifyBundle(c) {
   try {
     const r = await api(`/api/cases/${c.id}/verify`);
-    toast(r.ok ? `${r.bundle}: every file matches BUNDLE.json` : `${r.bundle}: ${r.problems.join("; ")}`, r.ok ? "ok" : "err");
+    toast(r.ok ? "Every output file still matches its recorded hash." : `Problem: ${r.problems.join("; ")}`, r.ok ? "ok" : "err");
   } catch (e) { toast(`${e.code}: ${e.message}`, "err"); }
 }
 
 function openApprove(c) {
   const dlg = $("approveDlg");
-  $("apPkg").textContent = `${c.package_id} · ${c.title}`;
-  $("apState").textContent = c.state === "REVIEW_REQUIRED"
-    ? `Gate: REVIEW REQUIRED (${plural(c.counts.warnings, "warning")}, ${plural(c.counts.review_required, "field")} flagged).`
-    : "Gate: READY FOR REVIEW. No errors or warnings.";
-  $("apAckWrap").hidden = c.state !== "REVIEW_REQUIRED";
-  $("apAckText").textContent = `I reviewed and accept the ${plural(c.counts.warnings, "warning")}`;
+  $("apCase").textContent = c.title;
+  $("apReport").href = reportSrc(c) || "#";
+  const warn = c.state === "REVIEW_REQUIRED";
+  $("apAckWrap").hidden = !warn;
+  $("apAckText").textContent = `I accept the ${plural((c.counts || {}).warnings || 0, "warning")} shown in step 2`;
   $("apReviewed").checked = false; $("apAck").checked = false; $("apErr").textContent = "";
   try { $("apBy").value = localStorage.getItem("fp.reviewer") || ""; } catch { /* storage unavailable */ }
   dlg.dataset.caseId = c.id;
@@ -268,15 +348,15 @@ $("approveForm").addEventListener("submit", async (e) => {
   if (e.submitter && e.submitter.value === "cancel") return;
   e.preventDefault();
   const c = S.cases.get(dlg.dataset.caseId);
-  if (c.state === "REVIEW_REQUIRED" && !$("apAck").checked) { $("apErr").textContent = "Acknowledge the warnings first."; return; }
+  if (c.state === "REVIEW_REQUIRED" && !$("apAck").checked) { $("apErr").textContent = "Please accept the warnings first."; return; }
   try {
     const by = $("apBy").value.trim();
     await api(`/api/cases/${c.id}/approve`, { method: "POST",
       body: JSON.stringify({ by, reviewed: $("apReviewed").checked, ack_warnings: $("apAck").checked }) });
     try { localStorage.setItem("fp.reviewer", by); } catch { /* ignore */ }
     dlg.close();
-    toast(`Approved by ${by}. Generate the PDF when ready.`, "ok");
-  } catch (err) { $("apErr").textContent = `${err.code}: ${err.message}`; }
+    toast("Approved. Next: Generate PDF.", "ok");
+  } catch (err) { $("apErr").textContent = err.message; }
 });
 
 async function upload(file, evidence = [], title = "") {
@@ -287,6 +367,8 @@ async function upload(file, evidence = [], title = "") {
   const res = await fetch("/api/cases", { method: "POST", body: fd });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(body.message || res.statusText), { code: body.code || res.status });
+  S.want = body.case;
+  if (S.cases.has(S.want)) select(S.want);
   return body;
 }
 
@@ -296,56 +378,27 @@ $("uploadForm").addEventListener("submit", async (e) => {
   try {
     await upload($("upIntake").files[0], [...$("upEvidence").files], $("upTitle").value.trim());
     $("uploadDlg").close(); $("uploadForm").reset();
-  } catch (err) { $("upErr").textContent = `${err.code}: ${err.message}`; }
+  } catch (err) { $("upErr").textContent = `${explain(err)} ${err.message}`; }
 });
 
 // ------------------------------------------------------------------ live events
 function applyEvent(ev) {
   if (ev.type === "case") {
     const c = ev.case;
-    const prev = S.cases.get(c.id);
-    if (!prev) S.fresh.add(c.id);
     S.cases.set(c.id, c);
-    if (!prev || prev.state !== c.state) {
-      const bad = ["BLOCKED", "FAILED", "INPUT_ERROR"].includes(c.state);
-      const good = ["READY_FOR_REVIEW", "VERIFIED", "APPROVED"].includes(c.state);
-      feed(`${c.title}: ${STATE_LABEL[c.state] || c.state}${c.error ? ` (${c.error.code})` : ""}`, bad ? "f-err" : good ? "f-ok" : "", ev.at);
-    }
-    if (!S.selected) S.selected = c.id;
-    renderAll();
+    if (S.want === c.id || !S.selected) { select(c.id); return; }
+    renderSidebar();
+    if (S.selected === c.id) renderCase();
   } else if (ev.type === "stage") {
     const c = S.cases.get(ev.case_id);
     if (!c) return;
     c.stages = { ...(c.stages || {}), [ev.stage]: { status: ev.status, ...ev.info } };
-    if ($("followLive").checked && ev.status === "running" && S.selected !== ev.case_id) { S.selected = ev.case_id; renderAll(); }
-    else if (S.selected === ev.case_id) {
-      const row = document.querySelector(`.stage[data-stage="${ev.stage}"]`);
-      if (row) { const fresh = stageRow(ev.stage, c); if (ev.status === "done") fresh.classList.add("flash"); row.replaceWith(fresh); }
-      else renderPipeline();
-    }
-    if (ev.status === "failed") feed(`${c.title}: ${S.health.labels[ev.stage]} failed (${ev.info.code})`, "f-err", ev.at);
+    if (S.selected === ev.case_id) renderCase();
   } else if (ev.type === "removed") {
     S.cases.delete(ev.case_id);
-    if (S.selected === ev.case_id) S.selected = null;
+    if (S.selected === ev.case_id) S.selected = S.cases.size ? S.cases.keys().next().value : null;
     renderAll();
-  } else if (ev.type === "note") {
-    feed(ev.message, "f-err", ev.at);
-  } else if (ev.type === "busy" || ev.type === "idle") setBusy(ev.type === "busy");
-}
-
-function replayFeed(events) {
-  $("feed").replaceChildren();
-  const last = new Map();
-  for (const ev of events) {
-    if (ev.type === "note") feed(ev.message, "f-err", ev.at);
-    else if (ev.type === "stage") feed(`${(S.cases.get(ev.case_id) || {}).title || ev.case_id}: ${S.health.labels[ev.stage]} failed (${ev.info.code})`, "f-err", ev.at);
-    else if (ev.type === "case" && last.get(ev.case.id) !== ev.case.state) {
-      last.set(ev.case.id, ev.case.state);
-      const c = ev.case, bad = ["BLOCKED", "FAILED", "INPUT_ERROR"].includes(c.state);
-      const good = ["READY_FOR_REVIEW", "VERIFIED", "APPROVED"].includes(c.state);
-      feed(`${c.title}: ${STATE_LABEL[c.state] || c.state}${c.error ? ` (${c.error.code})` : ""}`, bad ? "f-err" : good ? "f-ok" : "", ev.at);
-    }
-  }
+  }  // "note" events (the tamper notice) are already shown by the action's own toast
 }
 
 async function refresh() {
@@ -353,8 +406,6 @@ async function refresh() {
   S.cases = new Map(r.cases.map((c) => [c.id, c]));
   if (S.selected && !S.cases.has(S.selected)) S.selected = null;
   if (!S.selected && r.cases.length) S.selected = r.cases[0].id;
-  setBusy(r.busy);
-  replayFeed(r.recent || []);
   renderAll();
 }
 
@@ -365,34 +416,37 @@ function connect() {
 }
 
 // ------------------------------------------------------------------ wiring
-$("runAllBtn").addEventListener("click", () => runScenario("all"));
-$("uploadBtn").addEventListener("click", () => { $("upErr").textContent = ""; $("uploadDlg").showModal(); });
-$("scenarioBtn").addEventListener("click", () => {
-  const m = $("scenarioMenu"); m.hidden = !m.hidden; $("scenarioBtn").setAttribute("aria-expanded", String(!m.hidden));
+$("demoBtn").addEventListener("click", loadDemo);
+$("welcomeDemoBtn").addEventListener("click", loadDemo);
+$("addBtn").addEventListener("click", () => { $("upErr").textContent = ""; $("uploadDlg").showModal(); });
+for (const [box, holder, title] of [["reportBox", "reportFrame", "review report"], ["pdfBox", "pdfFrame", "filled PDF"]])
+  $(box).addEventListener("toggle", () => { if ($(box).open && $(holder).dataset.src) frameIn($(box), $(holder), $(holder).dataset.src, title); });
+
+let dragDepth = 0;
+document.addEventListener("dragenter", (e) => { if ([...e.dataTransfer.types].includes("Files")) { dragDepth++; $("dropOverlay").hidden = false; } });
+document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("dropOverlay").hidden = true; });
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", async (e) => {
+  e.preventDefault(); dragDepth = 0; $("dropOverlay").hidden = true;
+  const files = [...e.dataTransfer.files];
+  const intakes = files.filter((f) => f.name.toLowerCase().endsWith(".xlsx"));
+  const ev = files.filter((f) => /\.ya?ml$/i.test(f.name));
+  if (!intakes.length) { toast("Drop an .xlsx intake workbook (optionally with .yaml evidence files).", "err"); return; }
+  for (const f of intakes) {
+    try { await upload(f, intakes.length === 1 ? ev : [], f.name.replace(/\.xlsx$/i, "")); }
+    catch (err) { toast(`${f.name}: ${explain(err)} ${err.message}`, "err"); }
+  }
 });
-document.addEventListener("click", (e) => {
-  if (!e.target.closest(".menu")) { $("scenarioMenu").hidden = true; $("scenarioBtn").setAttribute("aria-expanded", "false"); }
-});
-for (const target of [$("dropzone"), document.querySelector(".queue-col")]) {
-  target.addEventListener("dragover", (e) => { e.preventDefault(); $("dropzone").classList.add("over"); });
-  target.addEventListener("dragleave", () => $("dropzone").classList.remove("over"));
-  target.addEventListener("drop", async (e) => {
-    e.preventDefault(); $("dropzone").classList.remove("over");
-    const files = [...e.dataTransfer.files];
-    const intakes = files.filter((f) => f.name.toLowerCase().endsWith(".xlsx"));
-    const ev = files.filter((f) => /\.ya?ml$/i.test(f.name));
-    if (!intakes.length) { toast("Drop an .xlsx intake workbook (optionally with .yaml evidence files).", "err"); return; }
-    for (const f of intakes) {
-      try { await upload(f, intakes.length === 1 ? ev : [], f.name.replace(/\.xlsx$/i, "")); }
-      catch (err) { toast(`${f.name}: ${err.code}: ${err.message}`, "err"); }
-    }
-  });
-}
 
 (async () => {
   try { S.health = await api("/api/health"); }
-  catch (e) { document.body.prepend(h("div", { class: "banner" }, `Cannot reach the FormPilot server: ${e.message}`)); return; }
-  renderHealth();
+  catch (e) { document.body.prepend(h("div", { class: "notice" }, `Cannot reach the FormPilot server: ${e.message}`)); return; }
+  const f = S.health.form;
+  $("formLine").textContent = `Fills USCIS Form ${f.id}${f.official ? ` (official edition ${f.edition_date})` : " (synthetic test form)"}` +
+    " from a client intake sheet · runs on this computer only";
+  $("inboxPath").textContent = "inbox";
+  $("inboxPath").title = S.health.inbox;
+  $("disclaimer").textContent = S.health.disclaimer;
   await refresh();
   connect();
 })();

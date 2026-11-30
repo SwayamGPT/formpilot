@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
@@ -41,7 +42,16 @@ def pdftoppm_path() -> str | None:
     return shutil.which("pdftoppm")
 
 
+#: PDFium is not thread-safe. The web UI renders on a worker thread, so every call goes through this lock.
+_PDFIUM_LOCK = threading.Lock()
+
+
 def render_pdfium(path: Path) -> list[Gray]:
+    with _PDFIUM_LOCK:
+        return _render_pdfium(path)
+
+
+def _render_pdfium(path: Path) -> list[Gray]:
     import logging
 
     import pypdfium2 as pdfium

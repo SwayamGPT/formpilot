@@ -44,14 +44,21 @@ def test_health_reports_form_renderers_and_stages(client: TestClient) -> None:
     assert set(h["renderers"]) == {"pdfium", "poppler"} and h["can_generate"]
     assert h["stages"]["review"][0] == "load_intake" and h["stages"]["fill"][-1] == "publish_bundle"
     assert set(h["scenarios"]) == {"clean", "errors", "conflict", "name_change", "conditional"}
+    every = [s for step in h["steps"].values() for s in step]
+    assert list(h["steps"]) == ["read", "check", "approve", "generate"]
+    assert sorted(every) == sorted(h["stages"]["review"] + h["stages"]["fill"])  # each stage in exactly one step
+
+
+def test_other_scenarios_still_load_one_by_one(client: TestClient) -> None:
+    ids = client.post("/api/scenarios/conditional").json()["cases"]
+    assert wait(client, settled(ids))[ids[0]]["state"] == "BLOCKED"
 
 
 def test_run_all_scenarios_reach_their_gates_automatically(client: TestClient) -> None:
     ids = client.post("/api/scenarios/all").json()["cases"]
     cases = wait(client, settled(ids))
     states = {cases[i]["scenario"]: cases[i]["state"] for i in ids}
-    assert states == {"clean": "READY_FOR_REVIEW", "errors": "BLOCKED", "conflict": "BLOCKED",
-                      "name_change": "REVIEW_REQUIRED", "conditional": "BLOCKED"}
+    assert states == {"clean": "READY_FOR_REVIEW", "errors": "BLOCKED", "conflict": "BLOCKED"}  # the demo set
     clean = cases["clean"]
     assert [s for s, v in clean["stages"].items() if v["status"] == "done"][:3] == ["load_intake", "load_evidence",
                                                                                    "normalize"]
@@ -180,3 +187,22 @@ def test_recent_activity_is_replayed_for_a_fresh_page(client: TestClient) -> Non
     states = [e["case"]["state"] for e in recent if e["type"] == "case" and e["case"]["id"] == "errors"]
     assert "BLOCKED" in states and all("info" not in e or "error" not in e["info"] or "@" not in e["info"]["error"]
                                        for e in recent)
+
+
+def test_client_disconnect_noise_is_filtered_but_other_errors_are_not() -> None:
+    import logging
+    import sys
+
+    from formpilot.server.app import _ClientDisconnectFilter
+
+    def record(exc: BaseException | None) -> logging.LogRecord:
+        info = (type(exc), exc, None) if exc else None
+        return logging.LogRecord("asyncio", logging.ERROR, __file__, 1, "Exception in callback", None, info)
+
+    f = _ClientDisconnectFilter()
+    reset = ConnectionResetError(10054, "An existing connection was forcibly closed by the remote host")
+    assert not f.filter(record(reset))
+    assert not f.filter(record(ConnectionAbortedError()))
+    assert f.filter(record(RuntimeError("real problem")))
+    assert f.filter(record(None))
+    assert sys.exc_info() == (None, None, None)

@@ -23,6 +23,14 @@ REVIEW_STAGES = ("load_intake", "load_evidence", "normalize", "map_fields", "val
 FILL_STAGES = ("check_approval", "rehash_inputs", "fill_pdf", "verify_l1", "verify_l2", "verify_l3_pdfium",
                "verify_l3_poppler", "publish_bundle")
 
+#: The four steps the dashboard shows. Every stage belongs to exactly one; "approve" is the human step.
+STEPS: dict[str, tuple[str, ...]] = {
+    "read": ("load_intake", "load_evidence", "normalize", "map_fields"),
+    "check": ("validate", "coverage", "gate", "package_hash", "publish_review"),
+    "approve": (),
+    "generate": FILL_STAGES,
+}
+
 
 def noop(stage: str, status: str, info: dict[str, Any]) -> None:
     return None

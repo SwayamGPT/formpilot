@@ -19,21 +19,23 @@ pip install -r requirements.lock && pip install --no-deps -e .
 formpilot serve
 ```
 
-Your browser opens on `http://127.0.0.1:8765`. Click **Run all demo cases**: five fictional clients land in the
-watched inbox and are reviewed automatically. Then select the green **READY** case, click **Approve…**, then
-**Generate PDF**. Finally, click **Tamper with intake** to watch the integrity check refuse a changed case. The
-5-minute talk track is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md). PDF generation needs Poppler (see
-Quick start).
+Your browser opens on `http://127.0.0.1:8765`. Click **Load demo cases**: three fictional clients land in the
+watched inbox and are checked automatically. Each case is shown as four steps: **Read intake → Check → Approve →
+Generate & verify**, with one button for the next action. On the clean case click **Review & approve**, then
+**Generate PDF**. Then click **Try to tamper with the intake** to watch the integrity check refuse a changed
+case. The 5-minute talk track is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md). PDF generation needs Poppler
+(see Quick start).
 
 | Approved, generated, verified three ways | Tampering after approval is refused |
 |---|---|
 | ![Verified bundle](docs/img/03-verified.png) | ![Tamper rejected](docs/img/04-tamper-rejected.png) |
-| **Every field traced to its source cell** | **Conflicting evidence blocks the case, never auto-resolved** |
+| **Checked automatically, waiting for a person** | **Conflicting evidence blocks the case, never auto-resolved** |
 | ![Ready for review](docs/img/02-ready-for-review.png) | ![Conflict blocked](docs/img/05-conflict-blocked.png) |
 
 What the dashboard is showing:
-- **Automation:** a watched inbox (drop a workbook in the folder or onto the page), a work queue, a live 17-stage
-  pipeline with timings, and atomic, verified output bundles.
+- **Automation:** a watched inbox (drop a workbook in the folder or onto the page), live progress through four
+  steps (the 17 underlying stages, with timings, are under "Technical stages"), and atomic, verified output bundles.
+- **Clear next step:** problems are listed inline with the exact cell and what to do; one primary button per case.
 - **Human in the loop:** nothing is generated until a person approves a specific package (bound by SHA-256).
 - **Safety:** local only (127.0.0.1), no network calls, no LLM sees client data, PII masked in the UI.
 
