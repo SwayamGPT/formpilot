@@ -23,6 +23,7 @@ from pypdf.generic import DictionaryObject
 
 from formpilot.models import FieldRecord
 from formpilot.pdf_utils import Inventory, _qualified_name
+from formpilot.progress import Progress, stage
 from formpilot.render import SCALE, Gray, Renderer
 
 PIXEL_DELTA = 40  # grey-level difference that counts as "changed"
@@ -174,18 +175,25 @@ def level3_one(blank: list[Gray], filled: list[Gray], inv: Inventory, expected: 
 
 
 def verify(blank_pdf: Path, filled_pdf: Path, expected: dict[str, str], records: list[FieldRecord],
-           inv: Inventory, renderers: dict[str, Renderer]) -> dict[str, Any]:
-    l1 = level1(filled_pdf, expected, records)
-    l2 = level2(filled_pdf, expected, inv)
+           inv: Inventory, renderers: dict[str, Renderer], progress: Progress | None = None) -> dict[str, Any]:
+    with stage(progress, "verify_l1") as s:
+        l1 = level1(filled_pdf, expected, records)
+        s.update(ok=l1["ok"], checked=l1["checked"], failures=len(l1["failures"]))
+    with stage(progress, "verify_l2") as s:
+        l2 = level2(filled_pdf, expected, inv)
+        s.update(ok=l2["ok"], widgets=l2["widgets_checked"], failures=len(l2["failures"]))
     l3: dict[str, Any] = {}
     renders: dict[str, list[Gray]] = {}
     for rname, fn in renderers.items():
-        try:
-            b, f = fn(blank_pdf), fn(filled_pdf)
-            renders[rname] = f
-            l3[rname] = level3_one(b, f, inv, expected)
-        except Exception as exc:  # a renderer crash is a verification failure, not a pipeline crash
-            l3[rname] = {"ok": False, "failures": [f"renderer error: {type(exc).__name__}: {exc}"]}
+        with stage(progress, f"verify_l3_{rname}") as s:
+            try:
+                b, f = fn(blank_pdf), fn(filled_pdf)
+                renders[rname] = f
+                l3[rname] = level3_one(b, f, inv, expected)
+            except Exception as exc:  # a renderer crash is a verification failure, not a pipeline crash
+                l3[rname] = {"ok": False, "failures": [f"renderer error: {type(exc).__name__}: {exc}"]}
+            s.update(ok=l3[rname]["ok"], filled=l3[rname].get("filled_regions_checked", 0),
+                     outside_px=sum(p["changed_px_outside_fields"] for p in l3[rname].get("pages", [])))
     if len(renderers) < 2:
         l3["_independence"] = {"ok": False, "failures": ["fewer than two independent renderers available"]}
     ok = l1["ok"] and l2["ok"] and all(v["ok"] for v in l3.values())

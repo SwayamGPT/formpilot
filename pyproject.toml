@@ -19,10 +19,13 @@ dependencies = [
   "pypdfium2>=4.30",
   "numpy>=1.26",
   "pillow>=10",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "mypy>=1.10", "ruff>=0.5", "reportlab>=4", "types-PyYAML"]
+dev = ["httpx>=0.27", "pytest>=8", "mypy>=1.10", "ruff>=0.5", "reportlab>=4", "types-PyYAML"]
 
 [project.scripts]
 formpilot = "formpilot.cli:main"
@@ -31,12 +34,16 @@ formpilot = "formpilot.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-formpilot = ["py.typed"]
+formpilot = ["py.typed", "server/static/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = [
+  # starlette's TestClient recommends httpx2; httpx works and is what the lock pins
+  "ignore:Using `httpx` with `starlette.testclient`",
+]
 
 [tool.ruff]
 line-length = 125

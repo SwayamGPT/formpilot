@@ -27,6 +27,7 @@ from formpilot.models import (
 )
 from formpilot.normalize import build_profile
 from formpilot.pdf_utils import Inventory, inspect_pdf
+from formpilot.progress import Progress, stage
 from formpilot.rules import Context, run_validation, validate_rule_names
 
 FORM_ID = "I-90"
@@ -66,26 +67,39 @@ def validation_hash(body: ReviewPackageBody) -> str:
 
 
 def build_package(root: Path, intake_path: Path, evidence_dir: Path | None, *, edition_id: str | None = None,
-                  as_of: dt.date | None = None) -> ReviewPackage:
+                  as_of: dt.date | None = None, progress: Progress | None = None) -> ReviewPackage:
     as_of = as_of or dt.date.today()
     r = resolve(root, edition_id)
     form_sha = sha256_file(r.form_path)
     mapping_sha = sha256_file(r.mapping_path)
     schema_sha = sha256_file(r.schema_path)
 
-    intake = load_intake(intake_path, r.schema)
-    intake_sha = sha256_file(intake_path)
+    with stage(progress, "load_intake") as s:
+        intake = load_intake(intake_path, r.schema)
+        intake_sha = sha256_file(intake_path)
+        s.update(values=len(intake.values), sha=intake_sha[:12])
     specs = r.schema.specs()
-    evidence = load_evidence(evidence_dir, specs)
-    ev_sha, ev_files = evidence_dir_hashes(evidence_dir)
-
-    profile = build_profile(intake, evidence, specs)
-    choices = {n: f.options for n, f in r.inventory.fields.items() if f.field_type == "/Ch"}
-    records = build_records(profile, r.mapping, r.inventory.first_page(), choices)
-    coverage = build_coverage(r.inventory, r.mapping)
-    ctx = Context(today=as_of, sensitive=r.schema.sensitive_keys(), mapping=r.mapping)
-    results = run_validation(profile, records, ctx)
-    results += fit_results(records, r.inventory)
+    with stage(progress, "load_evidence") as s:
+        evidence = load_evidence(evidence_dir, specs)
+        ev_sha, ev_files = evidence_dir_hashes(evidence_dir)
+        s.update(documents=len(evidence.documents), values=len(evidence.values))
+    with stage(progress, "normalize") as s:
+        profile = build_profile(intake, evidence, specs)
+        s.update(corroborated=sum(bool(v.corroborated_by) for v in profile.values.values()),
+                 conflicts=sum(v.conflict is not None for v in profile.values.values()))
+    with stage(progress, "map_fields") as s:
+        choices = {n: f.options for n, f in r.inventory.fields.items() if f.field_type == "/Ch"}
+        records = build_records(profile, r.mapping, r.inventory.first_page(), choices)
+        s.update(fields=len(records), filled=sum(rec.writes_value for rec in records))
+    with stage(progress, "validate") as s:
+        ctx = Context(today=as_of, sensitive=r.schema.sensitive_keys(), mapping=r.mapping)
+        results = run_validation(profile, records, ctx)
+        results += fit_results(records, r.inventory)
+        s.update(rules=len(results), errors=sum(x.status.value == "error" for x in results),
+                 warnings=sum(x.status.value == "warning" for x in results))
+    with stage(progress, "coverage") as s:
+        coverage = build_coverage(r.inventory, r.mapping)
+        s.update(coverage=coverage.status, fields=coverage.total_discovered, unmapped=coverage.counts["unmapped"])
 
     problems = []
     if form_sha != r.manifest_sha256:
@@ -95,9 +109,11 @@ def build_package(root: Path, intake_path: Path, evidence_dir: Path | None, *, e
                         f"not for {r.edition_id} ({form_sha[:12]}…)")
     if r.inventory.classification == "dynamic-xfa":
         problems.append("form is dynamic XFA with no AcroForm widgets; it cannot be filled reliably")
-    results += integrity_results(coverage, validate_rule_names(r.mapping), not problems, "; ".join(problems))
-    attach_results(records, results, r.mapping)
-    gate = decide(records, results)
+    with stage(progress, "gate") as s:
+        results += integrity_results(coverage, validate_rule_names(r.mapping), not problems, "; ".join(problems))
+        attach_results(records, results, r.mapping)
+        gate = decide(records, results)
+        s.update(state=gate.state.value, errors=gate.counts["errors"], warnings=gate.counts["warnings"])
 
     body = ReviewPackageBody(
         validation_as_of=as_of.isoformat(),
@@ -109,7 +125,9 @@ def build_package(root: Path, intake_path: Path, evidence_dir: Path | None, *, e
                         evidence_files=ev_files),
         profile=profile, records=records, validation=results, coverage=coverage, gate=gate,
     )
-    package_sha = sha256_json(body)
+    with stage(progress, "package_hash") as s:
+        package_sha = sha256_json(body)
+        s.update(package_id=f"PKG-{package_sha[:12]}")
     hashes = ComponentHashes(input_sha256=intake_sha, evidence_sha256=ev_sha,
                              mapping_sha256=sha256_json([mapping_sha, schema_sha]), form_sha256=form_sha,
                              validation_sha256=validation_hash(body))

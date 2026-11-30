@@ -69,4 +69,6 @@ traced, validated, approved by a human against a hash, generated, and then indep
 | `publish.py` | atomic bundles, failure records, bundle verification, retention |
 | `report.py` + `templates/report.html.j2` | review dashboard (autoescaped, PII-masked by default) |
 | `pipeline.py`, `cli.py` | review / approve / fill orchestration, CLI |
+| `progress.py` | optional stage events (no-op by default; never hashed) for the live UI |
+| `server/` | `formpilot serve`: FastAPI app, single worker thread, inbox watcher, SSE event bus, static dashboard |
 | `schemas.py`, `docs_gen.py` | generated schemas and reference docs, checked in CI |

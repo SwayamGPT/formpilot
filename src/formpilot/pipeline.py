@@ -20,6 +20,7 @@ from formpilot.errors import FormPilotError
 from formpilot.integrity import sha256_file, sha256_json
 from formpilot.models import ApprovalManifest, ProvenanceState, ReviewPackage, Severity
 from formpilot.pdf_utils import FillInfo, fill_pdf, pdf_values, resolve_checkbox_exports
+from formpilot.progress import Progress, noop, stage
 from formpilot.publish import Bundle, verify_bundle, write_failure
 from formpilot.render import POPPLER_HELP, Renderer, available_renderers, render_pdfium, to_png
 from formpilot.report import render_report
@@ -43,17 +44,25 @@ def validation_summary(pkg: ReviewPackage) -> dict[str, Any]:
 
 
 def review(intake: Path, evidence: Path | None, out_root: Path, *, root: Path | None = None,
-           edition_id: str | None = None, as_of: dt.date | None = None, show_pii: bool = False) -> tuple[Path,
-                                                                                                    ReviewPackage]:
+           edition_id: str | None = None, as_of: dt.date | None = None, show_pii: bool = False,
+           progress: Progress | None = None) -> tuple[Path, ReviewPackage]:
     root = root or find_root()
-    pkg = build_package(root, intake, evidence, edition_id=edition_id, as_of=as_of)
+    pkg = build_package(root, intake, evidence, edition_id=edition_id, as_of=as_of, progress=progress)
+    with stage(progress, "publish_review") as s:
+        path = _publish_review(pkg, root, out_root, edition_id, show_pii)
+        s.update(bundle=path.name)
+    return path, pkg
+
+
+def _publish_review(pkg: ReviewPackage, root: Path, out_root: Path, edition_id: str | None,
+                    show_pii: bool) -> Path:
     name = f"review-{pkg.package_id}{'-pii' if show_pii else ''}"
     existing = out_root / name
     if existing.exists():
         manifest = existing / "BUNDLE.json"
         meta = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
         if meta.get("package_sha256") == pkg.package_sha256:
-            return existing, pkg
+            return existing
         raise FormPilotError("BUNDLE_EXISTS", f"{existing} exists with different content")
     r = resolve(root, edition_id)
     with Bundle(out_root, name, "review") as b:
@@ -69,7 +78,7 @@ def review(intake: Path, evidence: Path | None, out_root: Path, *, root: Path | 
                                                   show_pii=show_pii, sensitive=r.schema.sensitive_keys()))
         path = b.commit({"package_id": pkg.package_id, "package_sha256": pkg.package_sha256,
                          "gate": pkg.body.gate.state.value, "contains_unredacted_pii": show_pii})
-    return path, pkg
+    return path
 
 
 def approve(review_json: Path, approved_by: str, *, ack_warnings: bool = False, force: bool = False) -> Path:
@@ -92,9 +101,10 @@ def approve(review_json: Path, approved_by: str, *, ack_warnings: bool = False, 
 
 
 def fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer] | None = None,
-         show_pii: bool = False, now: dt.datetime | None = None) -> tuple[Path, dict[str, Any]]:
+         show_pii: bool = False, now: dt.datetime | None = None,
+         progress: Progress | None = None) -> tuple[Path, dict[str, Any]]:
     try:
-        return _fill(approval_path, out_root, renderers=renderers, show_pii=show_pii, now=now)
+        return _fill(approval_path, out_root, renderers=renderers, show_pii=show_pii, now=now, progress=progress)
     except FormPilotError as exc:
         write_failure(out_root, exc.code, exc.message, {k: v for k, v in exc.details.items()
                                                         if k in {"component", "reasons", "blocking_rules",
@@ -103,16 +113,20 @@ def fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer] 
 
 
 def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer] | None, show_pii: bool,
-          now: dt.datetime | None) -> tuple[Path, dict[str, Any]]:
-    m = ApprovalManifest.model_validate_json(approval_path.read_text(encoding="utf-8"))
-    check_approval_file(m, now=now)
+          now: dt.datetime | None, progress: Progress | None) -> tuple[Path, dict[str, Any]]:
+    with stage(progress, "check_approval") as s:
+        m = ApprovalManifest.model_validate_json(approval_path.read_text(encoding="utf-8"))
+        check_approval_file(m, now=now)
+        s.update(approval_id=m.approval_id, approved_by=m.approved_by, signed=m.hmac_sha256 is not None)
     root = Path(m.locator.root)
     if not (root / "forms" / "manifest.yaml").is_file():
         root = find_root()
     evidence = Path(m.locator.evidence_dir) if m.locator.evidence_dir else None
-    rebuilt = build_package(root, Path(m.locator.intake_path), evidence, edition_id=m.locator.edition_id,
-                            as_of=dt.date.fromisoformat(m.validation_as_of))
-    verify_against(m, rebuilt)
+    with stage(progress, "rehash_inputs") as s:
+        rebuilt = build_package(root, Path(m.locator.intake_path), evidence, edition_id=m.locator.edition_id,
+                                as_of=dt.date.fromisoformat(m.validation_as_of))
+        verify_against(m, rebuilt)
+        s.update(package_id=rebuilt.package_id, matches_approval=True)
 
     env_now = fingerprint(root)
     repro = compare(m.environment, env_now)
@@ -132,8 +146,10 @@ def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer]
 
     with Bundle(out_root, rebuilt.package_id, "final") as b:
         pdf_path = b.path("I-90-filled.pdf")
-        fill_info = fill_pdf(r.form_path, pdf_path, values, strip_xfa=r.inventory.has_xfa)
-        report = verify(r.form_path, pdf_path, values, records, r.inventory, renderers)
+        with stage(progress, "fill_pdf") as s:
+            fill_info = fill_pdf(r.form_path, pdf_path, values, strip_xfa=r.inventory.has_xfa)
+            s.update(mode=fill_info.mode, fields=len(values), signature_kept=fill_info.original_revision_preserved)
+        report = verify(r.form_path, pdf_path, values, records, r.inventory, renderers, progress=progress)
         report["fill"] = fill_info.to_json()
         for problem in _fill_integrity(fill_info, r.form_path, pdf_path):
             report["ok"] = False
@@ -148,6 +164,8 @@ def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer]
             raise FormPilotError("VERIFICATION_FAILED", "the filled PDF failed verification; nothing was published",
                                  details={"verification": _failure_digest(report)})
 
+        emit = progress or noop
+        emit("publish_bundle", "running", {})
         approved_at = m.approved_at
         for rec in records:
             if rec.review.required:
@@ -187,6 +205,7 @@ def _fill(approval_path: Path, out_root: Path, *, renderers: dict[str, Renderer]
         path = b.commit({"package_id": rebuilt.package_id, "package_sha256": rebuilt.package_sha256,
                          "approval_id": m.approval_id, "verification_ok": True,
                          "reproducibility_warnings": len(repro), "contains_unredacted_pii": show_pii})
+    emit("publish_bundle", "done", {"bundle": path.name})
     return path, audit
 
 

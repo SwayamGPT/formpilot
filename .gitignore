@@ -12,3 +12,4 @@ dist/
 .venv/
 # local approval signing key
 .formpilot-key
+workspace/

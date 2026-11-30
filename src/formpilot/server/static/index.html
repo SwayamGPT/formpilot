@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FormPilot</title>
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f4fd6'/%3E%3Cpath d='M9 22V10h12M9 16h9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">F</div>
+    <div>
+      <div class="name">FormPilot</div>
+      <div class="sub" id="formLine">Evidence-grounded form automation</div>
+    </div>
+  </div>
+  <div class="health" id="health" aria-live="polite"></div>
+  <div class="top-actions">
+    <button class="btn" id="uploadBtn" type="button">Upload case</button>
+    <div class="menu">
+      <button class="btn" id="scenarioBtn" type="button" aria-haspopup="true" aria-expanded="false">Demo scenarios ▾</button>
+      <div class="menu-list" id="scenarioMenu" role="menu" hidden></div>
+    </div>
+    <button class="btn primary" id="runAllBtn" type="button">Run all demo cases</button>
+  </div>
+</header>
+<div class="banner" id="popplerBanner" hidden></div>
+
+<main class="layout">
+  <section class="col queue-col" aria-labelledby="qTitle">
+    <div class="col-head">
+      <h2 id="qTitle">Work queue</h2>
+      <label class="follow"><input type="checkbox" id="followLive" checked> Follow live</label>
+    </div>
+    <div class="dropzone" id="dropzone">
+      <strong>Inbox is watched.</strong> Drop an intake <code>.xlsx</code> here, or into
+      <code id="inboxPath">inbox/</code>. Each case is reviewed automatically.
+    </div>
+    <ul class="queue" id="queue" aria-live="polite"></ul>
+    <div class="feed-head">Activity</div>
+    <ol class="feed" id="feed" aria-live="polite"></ol>
+  </section>
+
+  <section class="col pipe-col" aria-labelledby="pTitle">
+    <div class="col-head"><h2 id="pTitle">Pipeline</h2><span class="case-name" id="caseName">No case selected</span></div>
+    <div id="pipeline" class="pipeline"></div>
+    <div id="actions" class="actions"></div>
+  </section>
+
+  <section class="col doc-col" aria-labelledby="dTitle">
+    <div class="col-head">
+      <h2 id="dTitle">Case file</h2>
+      <div class="tabs" role="tablist" id="tabs"></div>
+    </div>
+    <div class="doc" id="doc">
+      <div class="empty">
+        <h3>Watch a case go from intake to verified PDF</h3>
+        <ol>
+          <li><strong>Run all demo cases</strong>: five fictional clients land in the inbox and are reviewed automatically.</li>
+          <li>Select the green <strong>READY</strong> case and read its review report (every field shows its source cell).</li>
+          <li><strong>Approve</strong>: the approval is bound to the package's SHA-256.</li>
+          <li><strong>Generate PDF</strong>: the official I-90 is filled and verified three ways before anything is published.</li>
+          <li><strong>Tamper with intake</strong>: change a cell after approval and watch generation refuse.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot" id="disclaimer"></footer>
+
+<dialog id="approveDlg" class="dlg">
+  <form method="dialog" id="approveForm">
+    <h3>Approve review package</h3>
+    <p class="mono" id="apPkg"></p>
+    <p id="apState"></p>
+    <label class="field">Reviewer name<input id="apBy" required maxlength="120" autocomplete="name" placeholder="Your name"></label>
+    <label class="check"><input type="checkbox" id="apReviewed" required> I reviewed the review report for this package</label>
+    <label class="check" id="apAckWrap" hidden><input type="checkbox" id="apAck"> <span id="apAckText"></span></label>
+    <p class="fine">The approval is bound to this package's SHA-256 and to each input's hash. Changing the intake,
+      evidence, mapping or form afterwards invalidates it. The name is a recorded label, not proof of identity.</p>
+    <p class="err" id="apErr" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" id="apSubmit" value="ok">Approve</button></div>
+  </form>
+</dialog>
+
+<dialog id="uploadDlg" class="dlg">
+  <form method="dialog" id="uploadForm">
+    <h3>Upload a case</h3>
+    <label class="field">Case title (optional)<input id="upTitle" maxlength="80" placeholder="e.g. Client 0142"></label>
+    <label class="field">Intake workbook (.xlsx)<input id="upIntake" type="file" accept=".xlsx" required></label>
+    <label class="field">Evidence metadata (.yaml, optional)<input id="upEvidence" type="file" accept=".yaml,.yml" multiple></label>
+    <p class="fine">Files stay on this computer. Macro-enabled workbooks and formulas are rejected.</p>
+    <p class="err" id="upErr" role="alert"></p>
+    <div class="dlg-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="ok">Upload &amp; review</button></div>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="assertive"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -4,8 +4,38 @@
 reference for every field, five categories of validation, a hash-bound human approval gate, and a filled PDF
 that is independently verified before it is released.
 
-The demo target is USCIS **Form I-90** (Application to Replace Permanent Resident Card), driven by a Claude
-Agent Skill that orchestrates a deterministic Python package.
+The demo target is USCIS **Form I-90** (Application to Replace Permanent Resident Card). A local web dashboard
+shows the automation running; the same deterministic Python package also has a CLI and a Claude Agent Skill.
+
+![Live pipeline: cases arrive in the watched inbox and every stage reports as it runs](docs/img/01-live-pipeline.png)
+
+## 60-second demo
+
+```bash
+pip install -r requirements.lock && pip install --no-deps -e .
+```
+
+```bash
+formpilot serve
+```
+
+Your browser opens on `http://127.0.0.1:8765`. Click **Run all demo cases**: five fictional clients land in the
+watched inbox and are reviewed automatically. Then select the green **READY** case, click **Approve…**, then
+**Generate PDF**. Finally, click **Tamper with intake** to watch the integrity check refuse a changed case. The
+5-minute talk track is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md). PDF generation needs Poppler (see
+Quick start).
+
+| Approved, generated, verified three ways | Tampering after approval is refused |
+|---|---|
+| ![Verified bundle](docs/img/03-verified.png) | ![Tamper rejected](docs/img/04-tamper-rejected.png) |
+| **Every field traced to its source cell** | **Conflicting evidence blocks the case, never auto-resolved** |
+| ![Ready for review](docs/img/02-ready-for-review.png) | ![Conflict blocked](docs/img/05-conflict-blocked.png) |
+
+What the dashboard is showing:
+- **Automation:** a watched inbox (drop a workbook in the folder or onto the page), a work queue, a live 17-stage
+  pipeline with timings, and atomic, verified output bundles.
+- **Human in the loop:** nothing is generated until a person approves a specific package (bound by SHA-256).
+- **Safety:** local only (127.0.0.1), no network calls, no LLM sees client data, PII masked in the UI.
 
 > **Disclaimer.** FormPilot is a technical demonstration using fictional data. It is not affiliated with USCIS,
 > does not provide legal advice, and does not determine immigration eligibility. Generated documents require

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from conftest import ROOT, evidence, workbook
 
-NOT_TEXT_IO = {"os.open", "Image.open", "zipfile.ZipFile"}  # flags/handles or binary-only APIs
+NOT_TEXT_IO = {"os.open", "Image.open", "zipfile.ZipFile", "webbrowser.open"}  # not text file I/O
 
 
 def _mode(node: ast.Call, index: int) -> str | None:

@@ -225,6 +225,16 @@ def cmd_schemas(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    from formpilot.server.app import serve
+
+    if args.host not in {"127.0.0.1", "localhost", "::1"} and not args.i_understand_this_exposes_data:
+        raise FormPilotError("REFUSED", f"--host {args.host} would expose applicant data to other machines; pass "
+                             "--i-understand-this-exposes-data if that is really intended")
+    serve(args.host, args.port, args.workspace, find_root(), open_browser=not args.no_browser)
+    return 0
+
+
 def cmd_clean(args: argparse.Namespace) -> int:
     from formpilot.publish import clean
 
@@ -286,6 +296,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("schemas", help="generate or check JSON schemas")
     sp.add_argument("--check", action="store_true")
     sp.set_defaults(func=cmd_schemas)
+
+    sp = sub.add_parser("serve", help="start the local web UI (drop-folder inbox, live pipeline, approvals)")
+    sp.add_argument("--host", default="127.0.0.1")
+    sp.add_argument("--port", type=int, default=8765)
+    sp.add_argument("--workspace", type=Path, default=Path("workspace"))
+    sp.add_argument("--no-browser", action="store_true")
+    sp.add_argument("--i-understand-this-exposes-data", action="store_true")
+    sp.set_defaults(func=cmd_serve)
 
     sp = sub.add_parser("clean", help="delete outputs older than N days")
     sp.add_argument("--older-than", type=int, required=True)

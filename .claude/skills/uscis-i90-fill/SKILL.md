@@ -54,6 +54,10 @@ and explain that to the user. You never substitute your own judgement for its re
 
 ## 4. Workflow
 
+For a visual demo, `formpilot serve` starts the local dashboard (inbox, live pipeline, approve button). It
+drives the same pipeline and the same gates; this skill's constraints apply there too, and approval stays a human
+click. In chat, use the CLI as below.
+
 Run commands from the repository root. Pass exact paths. Each step prints a `next:` line with the real path
 quoted for the user's shell; use that rather than relying on shell globbing, which PowerShell and cmd don't do. Either `python -m formpilot …` (with `PYTHONPATH=src`) or the wrapper
 `python .claude/skills/uscis-i90-fill/scripts/run.py …`.
