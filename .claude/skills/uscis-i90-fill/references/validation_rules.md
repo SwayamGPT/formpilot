@@ -43,6 +43,7 @@ Five categories (plus `integrity` for mapping/form problems). Errors block appro
 | `name_change_evidence` | eligibility | Reason 'name changed' requires Part 1 Item 4 = Yes (error) and legal name-change documents registered with the civil authority; a missing name-change document in the evidence set is a warning. |
 | `abandonment_or_removal` | eligibility | A 'Yes' to Part 3 Item 5 (I-407 / abandoned status) is an error flag and a 'Yes' to Item 4 (removal proceedings) a warning flag; either needs a detailed explanation in Part 8, written by a human. |
 | `dhs_error_review` | eligibility | DHS-error applications need the ORIGINAL incorrect card and proof of the correct data (warning). |
+| `document_extraction` | source_consistency | Anything extraction could not do (no text layer, unrecognised document, a label missing or printed twice) is a warning for a person to check. FormPilot never fills such a gap by guessing. |
 | `source_conflicts` | source_consistency | Any disagreement between intake and evidence (or between evidence documents) on the same value is an error. FormPilot never chooses a value. |
 | `birth_citizenship_swap` | source_consistency | Flags a likely swap when the evidence's country of birth equals the intake's country of citizenship. |
 

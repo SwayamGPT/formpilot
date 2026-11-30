@@ -80,9 +80,10 @@ def build_package(root: Path, intake_path: Path, evidence_dir: Path | None, *, e
         s.update(values=len(intake.values), sha=intake_sha[:12])
     specs = r.schema.specs()
     with stage(progress, "load_evidence") as s:
-        evidence = load_evidence(evidence_dir, specs)
+        evidence = load_evidence(evidence_dir, specs, root)
         ev_sha, ev_files = evidence_dir_hashes(evidence_dir)
-        s.update(documents=len(evidence.documents), values=len(evidence.values))
+        s.update(documents=len(evidence.documents), values=len(evidence.values),
+                 extracted=sum(1 for v in evidence.values if v.method == "pdf_text"), notes=len(evidence.notes))
     with stage(progress, "normalize") as s:
         profile = build_profile(intake, evidence, specs)
         s.update(corroborated=sum(bool(v.corroborated_by) for v in profile.values.values()),

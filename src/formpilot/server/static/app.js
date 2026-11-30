@@ -96,10 +96,12 @@ function stepRead(c) {
   if (c.state === "INPUT_ERROR" || a === "failed") return { tone: "err", icon: "✗", sum: explain(c.error), code: c.error && c.error.code };
   if (a === "running" || (c.state === "REVIEWING" && a === "pending")) return { tone: "run", spin: true, sum: current(c, ids) };
   if (a === "done") {
-    const docs = st.load_evidence && st.load_evidence.documents;
-    return { tone: "ok", icon: "✓", sum: `${plural(st.load_intake.values, "value")} read from the workbook` +
-      `${docs ? `, cross-checked against ${plural(docs, "evidence document")}` : ""}` +
-      `, mapped to ${plural(st.map_fields.filled, "form field")}.` };
+    const ev = st.load_evidence || {};
+    const docs = ev.documents || 0, got = ev.extracted || 0;
+    return { tone: "ok", icon: "✓", extraction: docs > 0,
+      sum: `${plural(st.load_intake.values, "answer")} read from the intake workbook` +
+        (docs ? ` · ${plural(got, "value")} extracted from ${plural(docs, "document")}` : " · no supporting documents") +
+        ` · mapped to ${plural(st.map_fields.filled, "form field")}.` };
   }
   return { tone: "idle", icon: "1", sum: c.state === "QUEUED" ? "Waiting in line…" : "" };
 }
@@ -110,17 +112,19 @@ function stepCheck(c) {
   if (a === "running") return { tone: "run", spin: true, sum: current(c, ids) };
   if (a !== "done") return { tone: "idle", icon: "2", sum: "" };
   const gate = (c.stages.gate && c.stages.gate.state) || c.state;
+  const missing = counts.missing || 0;
+  const miss = missing ? `${plural(missing, "required field")} missing · ` : "No missing information · ";
   if (gate === "BLOCKED") return { tone: "err", icon: "✗", problems: true,
-    sum: `${plural(counts.errors || 0, "problem")} to fix before this case can go further.` };
+    sum: `${miss}${plural(counts.errors || 0, "problem")} to fix before this case can go further.` };
   if (gate === "REVIEW_REQUIRED") return { tone: "warn", icon: "!", problems: true,
-    sum: `No errors, but ${plural(counts.warnings || 0, "warning")} need a person to confirm.` };
-  return { tone: "ok", icon: "✓", sum: "No problems found. Every filled field is traced to its source." };
+    sum: `${miss}no errors, but ${plural(counts.warnings || 0, "warning")} need a person to confirm.` };
+  return { tone: "ok", icon: "✓", sum: "No missing information, no problems. Every filled field cites its source." };
 }
 
 function stepApprove(c) {
   if (c.approval_id) return { tone: "ok", icon: "✓", sum: `Approved by ${c.approved_by}.` };
   if (c.state === "READY_FOR_REVIEW" || c.state === "REVIEW_REQUIRED")
-    return { tone: "human", icon: "3", sum: "Waiting for you. Look over the review report, then approve." };
+    return { tone: "human", icon: "3", sum: "Waiting for you. Check the fields and their sources, then approve." };
   if (c.state === "BLOCKED") return { tone: "idle", icon: "3", sum: "Not possible until the problems are fixed." };
   return { tone: "idle", icon: "3", sum: "" };
 }
@@ -128,7 +132,8 @@ function stepApprove(c) {
 function stepGenerate(c) {
   const ids = S.health.steps.generate, a = agg(c, ids);
   if (c.state === "VERIFIED") return { tone: "ok", icon: "✓",
-    sum: "Official PDF filled and verified 3 ways: values read back, appearance checked, and two independent renderers." };
+    sum: "Official PDF filled and verified 3 ways (values read back, appearance, two independent renderers). " +
+      "Ready for a person to sign and submit: FormPilot never submits anything." };
   if (c.state === "GENERATING" || a === "running") return { tone: "run", spin: true, sum: current(c, ids) };
   if (c.state === "FAILED") {
     const where = failedStage(c, ids);
@@ -140,34 +145,106 @@ function stepGenerate(c) {
   return { tone: "idle", icon: "4", sum: "" };
 }
 
-function problemsList(c, tone) {
-  const ul = h("ul", { class: "problems" });
-  if (!c.review_dir) return ul;
-  let p = S.summaries.get(c.review_dir);
-  if (!p) {
-    p = fetch(`/files/${c.review_dir}/validation_summary.json`).then((r) => r.json()).catch(() => null);
-    S.summaries.set(c.review_dir, p);
-  }
-  p.then((sum) => {
-    if (!sum) return;
-    const all = Object.values(sum.issues_by_sheet || {}).flat()
-      .sort((x, y) => (x.status === "error" ? 0 : 1) - (y.status === "error" ? 0 : 1));
-    const shown = all.slice(0, 4);
-    ul.replaceChildren(...shown.map((i) => h("li", { class: `tone-${i.status === "error" ? "err" : "warn"}` },
-      h("span", { class: "cell" }, i.cell || ""), i.message, i.action ? h("span", { class: "act" }, `→ ${i.action}`) : null)));
-    if (all.length > shown.length) ul.append(h("li", { class: `tone-${tone}` }, `+ ${all.length - shown.length} more in the review report`));
+// Review-bundle JSON (masked exactly like the report), fetched once per bundle
+function bundleJson(c, name) {
+  if (!c.review_dir) return Promise.resolve(null);
+  const k = `${c.review_dir}/${name}`;
+  if (!S.summaries.has(k)) S.summaries.set(k, fetch(`/files/${k}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  return S.summaries.get(k);
+}
+const snippetUrl = (c, rel) => `/files/${c.review_dir}/${rel}`;
+const RESULT = { "matches intake": ["agrees with intake", "ok"], "value taken from evidence": ["fills a blank", "human"],
+  conflict: ["conflicts with intake", "err"] };
+
+function extractedList(c) {
+  const box = h("div", { class: "extracted" });
+  bundleJson(c, "extraction.json").then((x) => {
+    if (!x) return;
+    box.replaceChildren(...x.documents.map((d) => h("div", { class: "xdoc" },
+      h("div", { class: "xdoc-head" }, h("strong", {}, d.filename), ` · ${d.id} · ${d.type}`,
+        h("span", { class: "tag" }, d.extraction === "pdf_text"
+          ? `extracted from PDF${d.pages ? `, ${plural(d.pages, "page")}` : ""}` : "seeded metadata")),
+      ...d.notes.map((n) => h("div", { class: "xnote" }, `⚠ ${n.message}`)),
+      h("ul", { class: "xrows" }, ...d.rows.map((r) => {
+        const [label, tone] = RESULT[r.status] || [r.status, "idle"];
+        return h("li", {},
+          r.snippet ? h("button", { class: "snip", type: "button", title: "Show where this was read",
+            onclick: () => showSnippet(c, r, d) }, h("img", { src: snippetUrl(c, r.snippet), alt: `${r.key} on the document` }))
+            : h("span", { class: "snip none" }, "—"),
+          h("span", { class: "k" }, r.key.replaceAll("_", " ")),
+          h("span", { class: "v" }, r.value || "—"),
+          h("span", { class: "ref" }, r.ref),
+          h("span", { class: `pill tone-${tone}` }, label));
+      })))));
   });
-  return ul;
+  return box;
+}
+
+function issuesList(c, tone) {
+  const box = h("div", { class: "issues" });
+  Promise.all([bundleJson(c, "fields.json"), bundleJson(c, "validation_summary.json")]).then(([f, sum]) => {
+    const parts = [];
+    const missing = f ? f.missing.filter((r) => r.state === "missing") : [];
+    if (missing.length) parts.push(h("div", { class: "grp" }, "Missing information"), h("ul", { class: "problems" },
+      ...missing.map((r) => h("li", { class: "tone-err" }, h("span", { class: "cell" }, r.form_item), r.label,
+        h("span", { class: "act" }, `→ Fill it in the intake workbook${r.refs.length ? ` (${r.refs[0]})` : ""}`)))));
+    const all = sum ? Object.values(sum.issues_by_sheet || {}).flat()
+      .sort((x, y) => (x.status === "error" ? 0 : 1) - (y.status === "error" ? 0 : 1)) : [];
+    const shown = all.slice(0, 5);
+    if (shown.length) parts.push(h("div", { class: "grp" }, "Problems"), h("ul", { class: "problems" },
+      ...shown.map((i) => h("li", { class: `tone-${i.status === "error" ? "err" : "warn"}` },
+        h("span", { class: "cell" }, i.cell || ""), i.message, i.action ? h("span", { class: "act" }, `→ ${i.action}`) : null)),
+      all.length > shown.length ? h("li", { class: `tone-${tone}` }, `+ ${all.length - shown.length} more in the review report`) : null));
+    box.replaceChildren(...parts);
+  });
+  return box;
+}
+
+function showSnippet(c, r, d) {
+  $("snipImg").src = snippetUrl(c, r.snippet);
+  $("snipImg").alt = `${r.key} on ${d.filename}`;
+  $("snipCap").textContent = `${r.key.replaceAll("_", " ")}: ${r.value} · ${d.filename}, ${r.location}` +
+    (r.bbox ? ` · box [${r.bbox.join(", ")}] pt` : "");
+  $("snipDlg").showModal();
+}
+
+// ------------------------------------------------------------------ form fields & their sources
+const STATE_LABEL = { direct: "from intake", transformed: "reformatted", derived: "derived", constant: "fixed rule",
+  missing: "missing", conflict: "conflict", human_required: "for a person" };
+function renderFields(c) {
+  bundleJson(c, "fields.json").then((f) => {
+    if (S.selected !== c.id || !f) return;
+    $("fieldsCount").textContent = `${f.filled.length} filled · ${f.missing.length} missing or in conflict · ` +
+      `${f.for_a_person.length} left for a person`;
+    const cov = f.coverage;
+    $("coverageLine").textContent = `Mapping: the official form has ${cov.total} fields. ${cov.mapped} are mapped to ` +
+      `intake data, ${cov.human_only} are left for a person (signatures, dates), ${cov.not_applicable + cov.unsupported} ` +
+      `are not used for this application${cov.unmapped ? `, ${cov.unmapped} unmapped` : ", none unmapped"}.`;
+    const rows = [...f.missing, ...f.filled, ...f.for_a_person];
+    $("fieldsBody").replaceChildren(...rows.map((r) => {
+      const fromDoc = r.sources.some((s) => s.kind === "evidence");
+      const st = r.state === "direct" && fromDoc && !r.sources.some((s) => s.kind === "intake") ? "from document"
+        : STATE_LABEL[r.state] || r.state;
+      return h("tr", { class: `tone-${r.chip === "error" ? "err" : r.chip === "human" ? "human" : "ok"}` },
+        h("td", { title: `PDF field: ${r.pdf_field}` }, h("span", { class: "item" }, r.form_item), h("br"), r.label),
+        h("td", { class: "val" }, r.value === "" || r.value === null ? "—" : String(r.value)),
+        h("td", {}, h("span", { class: "pill" }, st)),
+        h("td", { class: "cites" }, ...(r.sources.length ? r.sources.map((s) => h("span", {
+          class: `cite ${s.kind}`, title: `${s.document}${s.label ? ` · ${s.label}` : ""}${s.location ? ` · ${s.location}` : ""}` },
+        s.ref)) : [h("span", { class: "fine" }, r.reason || "—")])));
+    }));
+  });
 }
 
 function renderSteps(c) {
-  const defs = [["Read intake", stepRead(c)], ["Check", stepCheck(c)], ["Approve", stepApprove(c)],
-    ["Generate & verify", stepGenerate(c)]];
+  const defs = [["Read intake & documents", stepRead(c)], ["Check", stepCheck(c)],
+    ["Approve for submission", stepApprove(c)], ["Generate & verify", stepGenerate(c)]];
   $("steps").replaceChildren(...defs.map(([title, d]) => h("li", { class: `step tone-${d.tone}` },
     h("span", { class: "ic", "aria-hidden": "true" }, d.spin ? h("span", { class: "spin" }) : d.icon),
-    h("div", { class: "ttl" }, title, title === "Approve" ? h("small", {}, "a person, never the software") : null),
-    h("div", { class: "sum" }, d.sum || " ", d.code ? h("span", { class: "code" }, d.code) : null),
-    d.problems ? problemsList(c, d.tone) : null)));
+    h("div", { class: "ttl" }, title, title.startsWith("Approve") ? h("small", {}, "a person, never the software") : null),
+    h("div", { class: "sum" }, d.sum || "\u00a0", d.code ? h("span", { class: "code" }, d.code) : null),
+    d.extraction ? extractedList(c) : null,
+    d.problems ? issuesList(c, d.tone) : null)));
 }
 
 // ------------------------------------------------------------------ the one next action
@@ -289,6 +366,8 @@ function renderCase() {
   renderSteps(c);
   renderCta(c);
   renderTech(c);
+  $("fieldsBox").hidden = !c.review_dir;
+  if (c.review_dir) renderFields(c);
   const src = reportSrc(c);
   $("reportBox").hidden = !src;
   if (src) { $("reportLink").href = src; frameIn($("reportBox"), $("reportFrame"), src, `${c.title}: review report`); }
@@ -430,8 +509,8 @@ document.addEventListener("drop", async (e) => {
   e.preventDefault(); dragDepth = 0; $("dropOverlay").hidden = true;
   const files = [...e.dataTransfer.files];
   const intakes = files.filter((f) => f.name.toLowerCase().endsWith(".xlsx"));
-  const ev = files.filter((f) => /\.ya?ml$/i.test(f.name));
-  if (!intakes.length) { toast("Drop an .xlsx intake workbook (optionally with .yaml evidence files).", "err"); return; }
+  const ev = files.filter((f) => /\.(pdf|ya?ml)$/i.test(f.name));
+  if (!intakes.length) { toast("Drop an .xlsx intake workbook, optionally with its supporting PDF documents.", "err"); return; }
   for (const f of intakes) {
     try { await upload(f, intakes.length === 1 ? ev : [], f.name.replace(/\.xlsx$/i, "")); }
     catch (err) { toast(`${f.name}: ${explain(err)} ${err.message}`, "err"); }

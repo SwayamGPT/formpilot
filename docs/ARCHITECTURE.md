@@ -9,7 +9,7 @@ traced, validated, approved by a human against a hash, generated, and then indep
                                    │                                          │
  intake.xlsx ──► loaders/xlsx ──┐  │                                          │
                                 ├─► normalize ──► ClientProfile (IR) ──► mapping engine ──► FieldRecord × N
- evidence/*.yaml ─► loaders/ ───┘   typed values, sources,                transforms, derivations,
+ evidence/*.pdf ──► loaders/ ───┘   typed values, sources,                transforms, derivations,
                     evidence        corroborations, conflicts             constants, human-required
                                                                                │
                          rules registry (structural · semantic · cross-field · eligibility · source-consistency)
@@ -34,7 +34,7 @@ traced, validated, approved by a human against a hash, generated, and then indep
 * **One intermediate representation.** Loaders produce source-referenced raw values. `normalize` produces a
   `ClientProfile` that knows nothing about Excel or I-90. Mapping is the only form-specific step, so a new
   input format (JSON, OCR output) or a new form (I-765) plugs in at one seam each. Neither is implemented:
-  the scope is deliberately I-90 plus Excel plus seeded evidence.
+  the scope is deliberately I-90 plus Excel plus text-PDF documents (and seeded YAML metadata).
 * **Everything that influences output is hashed.** Intake bytes, the evidence directory (relative paths and
   contents), mapping and intake schema, form PDF, validation results and gate. The package hash covers the
   normalized profile and every field record. Timestamps, file locations and the environment are kept *outside*
@@ -54,7 +54,9 @@ traced, validated, approved by a human against a hash, generated, and then indep
 | Module | Responsibility |
 |---|---|
 | `loaders/xlsx.py` | safe workbook ingestion (container checks, limits, no formulas), cell references |
-| `loaders/evidence.py` | evidence-metadata ingestion (strict schema, `fictional: true`, path confinement) |
+| `loaders/evidence.py` | evidence loading: PDFs extracted, YAML metadata ingested (strict schema, `fictional: true`, path confinement) |
+| `loaders/documents.py` | text-PDF extraction: document templates, label anchors, page + bbox per value, warnings instead of guesses |
+| `snippets.py` | image snippet of each extracted value's box (sensitive values pixelated) |
 | `loaders/types.py` | typed parsing; parse failures become cell-referenced errors, never crashes |
 | `normalize.py` | `ClientProfile`; evidence reconciliation (corroborate / conflict / fill blank), doc-type target resolution |
 | `mapping.py` | mapping spec + engine; transforms; derivations; conditions; one `FieldRecord` per mapped field |

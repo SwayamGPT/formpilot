@@ -62,3 +62,10 @@ def workbook(examples: Path, name: str = "exemplar") -> Path:
 
 def evidence(examples: Path, name: str) -> Path:
     return examples / "evidence" / name
+
+
+def seeded_evidence(tmp_path: Path) -> Path:
+    """A fresh copy of the hand-written (manually seeded) evidence metadata, the YAML path."""
+    d = tmp_path / "seeded"
+    shutil.copytree(ROOT / "tests" / "fixtures" / "evidence_seeded", d)
+    return d

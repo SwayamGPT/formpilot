@@ -497,6 +497,18 @@ def _dhs(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
 
 
 @profile_rule(
+    "document_extraction", Category.SOURCE_CONSISTENCY,
+    "Anything extraction could not do (no text layer, unrecognised document, a label missing or printed twice) is a "
+    "warning for a person to check. FormPilot never fills such a gap by guessing.")
+def _extraction(p: ClientProfile, ctx: Context) -> list[ValidationResult]:
+    return [ValidationResult(rule="document_extraction", category=Category.SOURCE_CONSISTENCY,
+                             status=Severity.WARNING, message=n.message, source_ref=n.doc_id, source_refs=[n.doc_id],
+                             expected="Every expected value readable on the document", action=n.action)
+            for n in p.extraction_notes]
+
+
+
+@profile_rule(
     "source_conflicts", Category.SOURCE_CONSISTENCY,
     "Any disagreement between intake and evidence (or between evidence documents) on the same value is an"
     " error. FormPilot never chooses a value.")

@@ -2,7 +2,7 @@
 name: uscis-i90-fill
 description: >-
   Prepare a USCIS Form I-90 (Application to Replace Permanent Resident Card) draft from a client intake
-  workbook (.xlsx) and seeded evidence metadata, with per-field source references, validation, a hash-bound
+  workbook (.xlsx) and supporting PDF documents (values extracted), with per-field source references, validation, a hash-bound
   human approval gate, and verified PDF output. Use when asked to fill, prepare, check or review an I-90 from
   an intake sheet, or to explain where a value on a generated I-90 came from. Technical demonstration with
   fictional data only.
@@ -32,8 +32,10 @@ and explain that to the user. You never substitute your own judgement for its re
 
 - Intake workbook `.xlsx` following `schemas/intake.schema.yaml`: sheets Client, Addresses, Card,
   Biographics, Contact. Column B = value, column D = machine key. `.xlsm`, macros and formulas are rejected.
-- Optional evidence directory of YAML files (`schemas/evidence.schema.yaml`). These are **manually seeded
-  evidence metadata**, not OCR. Describe them that way.
+- Optional evidence directory of supporting **text PDFs** (permanent resident card, marriage certificate, passport,
+  marked FICTIONAL). FormPilot extracts each value from the text layer at its printed label, with page and box; it
+  does **not** OCR scans. Unreadable documents and missing labels are reported as warnings, never guessed. YAML files
+  (`schemas/evidence.schema.yaml`) are hand-written, **manually seeded** metadata: describe them that way.
 
 ## 3. Operational constraints (never break these)
 

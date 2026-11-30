@@ -48,18 +48,26 @@ enforces them again on the `audit.json` written to disk.
 
 | Concept | Where | Example |
 |---|---|---|
-| Source reliability | `source_refs[].reliability` | `client_reported`, `document_seeded`, `approved_rule` |
-| Extraction confidence | `confidence` | `not_scored` today. If OCR is added, the engine supplies a score. A high score never means the value is *true*. |
+| Source reliability | `source_refs[].reliability` | `client_reported`, `document_extracted` (read from a PDF, with `page` and `bbox`), `document_seeded`, `approved_rule` |
+| Extraction confidence | `confidence` | `extraction_engine` for values read from a PDF (exact label match on the text layer, no probabilistic score), `not_scored` for the intake and seeded metadata. A confident extraction never means the value is *true*. |
 | Validation status | `validation.status` | `passed` / `warning` / `error` |
 | Human verification | `review.status` | `pending` → `approved` (with the approval id) in the final audit |
 
-## Evidence: ingestion and reconciliation, not extraction
+## Evidence: extraction, ingestion and reconciliation
 
-* **Ingestion (implemented):** `examples/evidence/*/*.yaml` describe fictional documents
-  (`fictional: true`, `extraction_method: manually_seeded`) and the field values a reader *would* have
-  extracted, with page and location.
-* **Extraction (not implemented):** no PDF/image is read; no OCR runs. The dashboard labels evidence as
-  "seeded evidence metadata".
+* **Extraction (text PDFs):** `src/formpilot/loaders/documents.py` reads a supporting PDF's text layer with
+  PDFium, recognises the document by its title (`schemas/document_templates.yaml`: permanent resident card,
+  marriage certificate, passport) and finds each value next to, or directly below, its printed label. Every value
+  keeps `page` and `bbox` (PDF points), and the review bundle has an image snippet of that box
+  (`evidence/DOC-001-a_number.png`; sensitive values pixelated unless unredacted output was requested).
+  Deterministic: the same PDF always gives the same values and package hash.
+* **What extraction refuses to do:** there is no OCR and no guessing. A page with no text layer, an unknown
+  document, a label that is missing or printed twice: each becomes a `document_extraction` **warning** (the case
+  needs a person) and no value. Only documents marked `FICTIONAL` are accepted; PDFs must be small, unencrypted
+  and at most 10 pages.
+* **Ingestion (seeded metadata):** a YAML file can still describe a document by hand
+  (`fictional: true`, `extraction_method: manually_seeded`, reliability `document_seeded`), for documents
+  FormPilot cannot read. A YAML file naming a PDF takes precedence over extracting that PDF.
 * **Reconciliation (implemented):** each evidence value is compared to the intake. Representation-level
   differences are normalized for comparison only (`A-000-123-456` ≡ `A000123456`). Outcomes:
   * equal: the evidence ref is added as **corroboration**;

@@ -283,17 +283,20 @@ footer { margin-top: 28px; color: var(--muted); font-size: 12.5px; }
 
 <section class="card" aria-labelledby="ev">
   <h2 id="ev">Evidence traceability</h2>
-  <p class="sub" style="margin-top:-6px">Seeded evidence metadata: values were entered manually as if extracted from
-    each document. FormPilot ingests and reconciles them; it does not read the documents.</p>
+  <p class="sub" style="margin-top:-6px">Values extracted from each document's text layer at its printed label (page and
+    box recorded; no OCR), or, for documents marked "seeded", entered manually as metadata. Every value is reconciled
+    against the intake: it matches, fills a blank, or is reported as a conflict.</p>
   {% for d in evidence %}
-  <h3 style="margin:12px 0 6px">{{ d.id }} · {{ d.type }} <span class="sub mono">{{ d.filename }}</span></h3>
+  <h3 style="margin:12px 0 6px">{{ d.id }} · {{ d.type }} <span class="sub mono">{{ d.filename }}</span>
+    <span class="chip info">{{ "extracted from PDF" if d.extraction == "pdf_text" else "seeded metadata" }}</span></h3>
   {% if d.description %}<div class="sub">{{ d.description }}</div>{% endif %}
+  {% for n in d.notes %}<div class="sub" style="color:var(--warn)">⚠ {{ n.message }}: {{ n.action }}</div>{% endfor %}
   <div class="scroll-x">
   <table class="t">
     <thead><tr><th>Extracted field</th><th>Value</th><th>Location</th><th>Intake</th><th>Result</th><th>Destination</th></tr></thead>
     <tbody>
     {% for row in d.rows %}
-      <tr><td class="mono">{{ row.key }}</td><td>{{ row.value }}</td><td>{{ row.location }}</td><td class="mono">{{ row.intake_ref }}</td>
+      <tr><td class="mono">{{ row.key }}</td><td>{{ row.value }}{% if row.snippet and stage == "review" %}<br><img src="{{ row.snippet }}" alt="Where {{ row.key }} was read on {{ d.id }}" style="max-width:220px;margin-top:4px;border:1px solid var(--border);border-radius:4px">{% endif %}</td><td>{{ row.location }}</td><td class="mono">{{ row.intake_ref }}</td>
         <td><span class="chip {{ 'error' if row.status == 'conflict' else ('passed' if row.status == 'matches intake' else 'info') }}">{{ row.status }}</span></td>
         <td>{{ row.destinations|join("; ") if row.destinations else "—" }}</td></tr>
     {% endfor %}

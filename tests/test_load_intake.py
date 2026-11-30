@@ -76,3 +76,7 @@ def test_committed_examples_match_the_generator(root: Path, tmp_path: Path) -> N
     make_examples.build_all(tmp_path)
     for p in sorted((root / "examples").glob("intake_*.xlsx")):
         assert (tmp_path / p.name).read_bytes() == p.read_bytes(), f"{p.name} is stale: run examples/make_examples.py"
+    pdfs = sorted(p.relative_to(root / "examples") for p in (root / "examples").rglob("*.pdf"))
+    assert pdfs and pdfs == sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*.pdf"))
+    for rel in pdfs:
+        assert (tmp_path / rel).read_bytes() == (root / "examples" / rel).read_bytes(), f"{rel} is stale"

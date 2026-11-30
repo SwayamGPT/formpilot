@@ -16,6 +16,7 @@ what a reviewer approved; the integrity of the generated form.
 | Formula injection / computed values | formulas in value or source cells rejected with the cell address | `test_rejects_formula_in_value_cell` |
 | Zip bombs, huge workbooks | byte, uncompressed, sheet and row limits | `test_rejects_oversize_and_too_many_sheets` |
 | Malicious YAML | `yaml.safe_load` only, size cap, strict Pydantic schemas (`extra=forbid`) | `test_evidence_requires_fictional_flag_and_safe_yaml` |
+| Malicious or disguised PDF documents | `%PDF-` magic bytes required on upload and load; ≤ 5 MB, ≤ 10 pages, encrypted files rejected; only the text layer is read (no JavaScript, no rendering of untrusted actions); PDFium calls serialised; documents must be marked FICTIONAL | `test_extraction.py::test_unsafe_documents_are_rejected`, `test_upload_refuses_disguised_documents` |
 | Path traversal via evidence filenames | bare-filename pattern + resolution confined to the evidence dir; symlinks rejected | `test_evidence_filename_traversal_rejected`, `test_evidence_symlink_rejected` |
 | HTML/script injection into the report | Jinja2 autoescaping on, `StrictUndefined`, no `|safe` on data | `test_html_is_autoescaped` |
 | PII in logs | `RedactingFilter` on every handler; error messages scrubbed in the CLI | `test_logging_filter_redacts` |

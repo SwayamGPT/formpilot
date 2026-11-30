@@ -20,17 +20,20 @@ formpilot serve
 ```
 
 Your browser opens on `http://127.0.0.1:8765`. Click **Load demo cases**: three fictional clients land in the
-watched inbox and are checked automatically. Each case is shown as four steps: **Read intake → Check → Approve →
-Generate & verify**, with one button for the next action. On the clean case click **Review & approve**, then
+watched inbox and are checked automatically. Each case is shown as four steps: **Read intake & documents → Check →
+Approve for submission → Generate & verify**, with one button for the next action. Step 1 shows every value
+extracted from the client's PR card PDF and exactly where it was read. On the clean case click **Review & approve**, then
 **Generate PDF**. Then click **Try to tamper with the intake** to watch the integrity check refuse a changed
 case. The 5-minute talk track is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md). PDF generation needs Poppler
 (see Quick start).
 
-| Approved, generated, verified three ways | Tampering after approval is refused |
+| Values extracted from the client's PR card, cross-checked with the intake | Exactly where each value was read |
 |---|---|
+| ![Extraction](docs/img/02-ready-for-review.png) | ![Snippet](docs/img/06-extraction-snippet.png) |
+| **Every form field with its source citation** | **Missing information and problems, each with the cell to fix** |
+| ![Fields and sources](docs/img/07-fields-and-sources.png) | ![Missing and problems](docs/img/05-missing-and-problems.png) |
+| **Approved, generated, verified three ways** | **Tampering after approval is refused** |
 | ![Verified bundle](docs/img/03-verified.png) | ![Tamper rejected](docs/img/04-tamper-rejected.png) |
-| **Checked automatically, waiting for a person** | **Conflicting evidence blocks the case, never auto-resolved** |
-| ![Ready for review](docs/img/02-ready-for-review.png) | ![Conflict blocked](docs/img/05-conflict-blocked.png) |
 
 What the dashboard is showing:
 - **Automation:** a watched inbox (drop a workbook in the folder or onto the page), live progress through four
@@ -49,10 +52,22 @@ What the dashboard is showing:
 > `--edition fixture-2026-11`. The filled official PDF has been checked in PDFium, Poppler, PDF.js and Adobe Acrobat
 > Reader. Compatibility findings for both editions: [`docs/PDF_COMPATIBILITY.md`](docs/PDF_COMPATIBILITY.md).
 
+## The six capabilities, and where to see them
+
+| Capability | In the dashboard | Under the hood |
+|---|---|---|
+| **Intake document upload** | **+ Add case**, or drop an `.xlsx` with its PDFs on the page or into the watched inbox folder | `server/workspace.py`: `.xlsx` + `.pdf` only, size limits, macro/formula/PDF checks |
+| **Information extraction** | Step 1 lists every value read from each PDF, with an image of where it was read | `loaders/documents.py`: text layer + label anchors, page and box per value, no OCR, no guessing |
+| **USCIS form field mapping** | **Form fields & sources**: form item, value, PDF field name on hover; coverage of all 195 form fields | versioned mapping bound by SHA-256 to the official edition |
+| **Validation and missing-field detection** | Step 2: "Missing information" first, then problems, each with its cell and the fix | rule registry (5 families), coverage, gate |
+| **Source citations for populated fields** | Every filled field cites `Client!B4` and/or `DOC-001 p.1`; document citations open the snippet | provenance record per field, review report |
+| **Human approval before submission** | Step 3 **Approve for submission**: name, "I reviewed", warnings acknowledged; FormPilot never submits | approval bound to the package SHA-256; generation re-checks every input |
+
 ## What it demonstrates
 
-1. **Understanding structured client information.** A safe Excel loader produces a typed, source-referenced
-   profile (`Client!B12`).
+1. **Understanding client information.** A safe Excel loader produces a typed, source-referenced profile
+   (`Client!B12`), and supporting PDFs are read for the values they show (`DOC-001 p.1`), which are
+   cross-checked against the intake.
 2. **Mapping to the right form fields.** A versioned mapping is bound by SHA-256 to one form edition. Each field
    uses one strategy: source, transform, documented derivation, approved constant, or human-required.
 3. **Validating before acting.** Structural, semantic, cross-field, eligibility and source-consistency rules
@@ -128,6 +143,7 @@ Without installing, use `PYTHONPATH=src python -m formpilot …` or `python .cla
 | `intake_with_errors.xlsx` | BLOCKED | future DOB, 5-digit A-Number, bad ZIP/phone, missing physical address, each with its cell and action |
 | `intake_conflict.xlsx` + `evidence/conflict` | BLOCKED (not forceable) | A-Number and country of birth disagree with the PR card; likely birth/citizenship swap |
 | `intake_name_change.xlsx` + `evidence/name_change` | REVIEW_REQUIRED | card shows the *prior* name and is matched to it; missing name-change document flagged |
+| `intake_name_change.xlsx` + both PDFs in `documents/` | READY_FOR_REVIEW | the marriage certificate is extracted and backs the name change |
 | `intake_conditional.xlsx` | BLOCKED (eligibility flag) | conditional resident whose 2-year card is not lost/stolen/etc. but expiring: Instructions p.1 route this to I-751/I-829 |
 | exemplar, then edit any cell after approval | `APPROVAL_INVALIDATED: input_sha256 mismatch` | nothing published; only `out/failed-…/failure.json` |
 
@@ -161,7 +177,7 @@ src/formpilot/      deterministic package (no Claude dependency)
 forms/              manifest.yaml (pinned editions), official i-90.pdf + i-90instr.pdf, synthetic fixture
 schemas/            intake contract (hand-written) + generated JSON Schemas
 templates/          report.html.j2
-examples/           make_examples.py + generated fictional workbooks and seeded evidence
+examples/           make_examples.py + generated fictional workbooks and document PDFs (stamped FICTIONAL)
 spike/              Phase 0 fixture generator and PDF compatibility spike
 docs/               ARCHITECTURE · PROVENANCE_MODEL · VALIDATION_DESIGN · THREAT_MODEL · PDF_COMPATIBILITY
 tests/              offline pytest suite (security, provenance, coverage, PDF, approval, end-to-end)
@@ -193,5 +209,5 @@ CI (`.github/workflows/tests.yml`) runs all of the above on Python 3.12 and 3.13
 
 ## Not in scope (yet)
 
-OCR or any real document extraction (evidence is manually seeded metadata), other input formats, other
+OCR of scanned documents (extraction reads text PDFs only), other intake formats, other
 forms, authenticated reviewers or server-held signing keys. The architecture leaves a seam for each.

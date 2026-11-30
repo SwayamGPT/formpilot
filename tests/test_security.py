@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from conftest import AS_OF, evidence, workbook
+from conftest import AS_OF, seeded_evidence, workbook
 from openpyxl import load_workbook
 
 from formpilot.errors import FormPilotError
@@ -87,15 +87,15 @@ def test_missing_required_sheet(schema, examples: Path) -> None:  # type: ignore
     assert _code(lambda: load_intake(p, schema)) == "INTAKE_STRUCTURE"
 
 
-def test_evidence_filename_traversal_rejected(schema, examples: Path) -> None:  # type: ignore[no-untyped-def]
-    d = evidence(examples, "exemplar")
+def test_evidence_filename_traversal_rejected(schema, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    d = seeded_evidence(tmp_path)
     f = next(d.glob("*.yaml"))
     f.write_text(f.read_text().replace("filename: fictional_pr_card.pdf", "filename: ../../etc/passwd"))
     assert _code(lambda: load_evidence(d, schema.specs())) == "EVIDENCE_SCHEMA"
 
 
-def test_evidence_requires_fictional_flag_and_safe_yaml(schema, examples: Path) -> None:  # type: ignore[no-untyped-def]
-    d = evidence(examples, "exemplar")
+def test_evidence_requires_fictional_flag_and_safe_yaml(schema, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    d = seeded_evidence(tmp_path)
     f = next(d.glob("*.yaml"))
     original = f.read_text()
     f.write_text(original.replace("fictional: true", "fictional: false"))
@@ -108,7 +108,7 @@ def test_evidence_requires_fictional_flag_and_safe_yaml(schema, examples: Path) 
 
 
 def test_evidence_symlink_rejected(schema, examples: Path, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
-    d = evidence(examples, "exemplar")
+    d = seeded_evidence(tmp_path)
     outside = tmp_path / "outside.yaml"
     shutil.copy(next(d.glob("*.yaml")), outside)
     (d / "link.yaml").symlink_to(outside)

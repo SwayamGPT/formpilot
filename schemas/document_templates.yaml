@@ -1,0 +1,37 @@
+# Document templates for FormPilot's text-PDF extraction (src/formpilot/loaders/documents.py).
+#
+# A document is recognised by its title text. Each field is found by its printed label: the value is the text to
+# the right of the label on the same line, or else the first text directly below the label (same column).
+# Nothing is guessed: a label that is missing or appears twice becomes a visible warning, not a value.
+#
+# transform:
+#   date_dd_mon_yyyy   "01 JAN 1990" -> 1990-01-01 (the format printed on permanent resident cards)
+#   none               the text as printed
+schema_version: 1
+templates:
+  - type: permanent_resident_card
+    title: PERMANENT RESIDENT CARD
+    description: Permanent resident card (Form I-551), front
+    fields:
+      - {label: "USCIS#", key: a_number}
+      - {label: "Surname", key: family_name}
+      - {label: "Given Name", key: given_name}
+      - {label: "Category", key: class_of_admission}
+      - {label: "Country of Birth", key: country_of_birth}
+      - {label: "Date of Birth", key: date_of_birth, transform: date_dd_mon_yyyy}
+      - {label: "Card Expires", key: card_expiration_date, transform: date_dd_mon_yyyy}
+      - {label: "Resident Since", key: date_of_admission, transform: date_dd_mon_yyyy}
+  - type: name_change_document
+    title: CERTIFICATE OF MARRIAGE
+    description: Marriage certificate (legal name-change document)
+    fields:
+      - {label: "Name after marriage", key: family_name}
+      - {label: "Surname before marriage", key: prior_family_name}
+  - type: passport
+    title: PASSPORT
+    description: Passport, data page
+    fields:
+      - {label: "Surname", key: family_name}
+      - {label: "Given Names", key: given_name}
+      - {label: "Nationality", key: country_of_citizenship}
+      - {label: "Date of Birth", key: date_of_birth, transform: date_dd_mon_yyyy}

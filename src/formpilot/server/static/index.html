@@ -26,19 +26,19 @@
       <button class="btn small" id="addBtn" type="button">+ Add case</button>
     </div>
     <ul class="cases" id="cases" aria-live="polite"></ul>
-    <p class="side-note" id="inboxNote">Drop an intake <code>.xlsx</code> anywhere on this page, or save it into the
-      <span id="inboxPath">inbox</span> folder. New cases are checked automatically.</p>
+    <p class="side-note" id="inboxNote">Drop an intake <code>.xlsx</code> with its supporting PDFs anywhere on this
+      page, or save them into the <span id="inboxPath">inbox</span> folder. New cases are checked automatically.</p>
   </aside>
 
   <section class="main" aria-live="polite">
     <div class="welcome" id="welcome">
       <h1>From intake sheet to a verified I-90, with a person in control</h1>
-      <p>FormPilot reads a client's intake workbook, checks every value, waits for a person to approve, then fills
-        the official form and verifies it.</p>
+      <p>FormPilot reads a client's intake workbook, extracts values from their documents, maps everything to the
+        official form, checks it, waits for a person to approve, then fills the form and verifies it.</p>
       <ol class="welcome-steps">
-        <li><strong>Read intake</strong><span>every value keeps its source cell</span></li>
-        <li><strong>Check</strong><span>errors and conflicts stop the case</span></li>
-        <li><strong>Approve</strong><span>a person signs off, nothing is automatic</span></li>
+        <li><strong>Read intake &amp; documents</strong><span>values extracted from PDFs, each with its source</span></li>
+        <li><strong>Check</strong><span>missing fields, errors and conflicts stop the case</span></li>
+        <li><strong>Approve for submission</strong><span>a person signs off, nothing is automatic</span></li>
         <li><strong>Generate &amp; verify</strong><span>the PDF is checked 3 ways</span></li>
       </ol>
       <button class="btn primary big" id="welcomeDemoBtn" type="button">Load demo cases</button>
@@ -58,6 +58,16 @@
 
       <div class="cta" id="cta"></div>
 
+      <details class="more" id="fieldsBox" hidden>
+        <summary>Form fields &amp; sources <span class="fine" id="fieldsCount"></span></summary>
+        <div class="more-body">
+          <p class="fine" id="coverageLine"></p>
+          <div class="table-wrap"><table class="fields">
+            <thead><tr><th>Form item</th><th>Value</th><th>How</th><th>Source</th></tr></thead>
+            <tbody id="fieldsBody"></tbody>
+          </table></div>
+        </div>
+      </details>
       <details class="more" id="reportBox">
         <summary>Review report <span class="fine">every field with its source</span></summary>
         <div class="more-body"><a class="link" id="reportLink" target="_blank" rel="noopener">Open in a new tab ↗</a>
@@ -80,16 +90,26 @@
 
 <footer class="foot" id="disclaimer"></footer>
 
-<div class="drop-overlay" id="dropOverlay" hidden><div>Drop the intake <code>.xlsx</code> (and any evidence <code>.yaml</code>) to add a case</div></div>
+<div class="drop-overlay" id="dropOverlay" hidden><div>Drop the intake <code>.xlsx</code> and its supporting PDFs to add a case</div></div>
+
+<dialog id="snipDlg" class="dlg wide">
+  <form method="dialog">
+    <h3>Where this value was read</h3>
+    <img id="snipImg" class="snip-big" alt="">
+    <p class="fine" id="snipCap"></p>
+    <div class="dlg-actions"><button class="btn" value="close">Close</button></div>
+  </form>
+</dialog>
 
 <dialog id="approveDlg" class="dlg">
   <form method="dialog" id="approveForm">
-    <h3>Approve this case</h3>
+    <h3>Approve for submission</h3>
     <p id="apCase"></p>
     <label class="field">Your name<input id="apBy" required maxlength="120" autocomplete="name" placeholder="e.g. Demo Reviewer"></label>
     <label class="check"><input type="checkbox" id="apReviewed" required> I reviewed the <a id="apReport" target="_blank" rel="noopener">review report</a></label>
     <label class="check" id="apAckWrap" hidden><input type="checkbox" id="apAck"> <span id="apAckText"></span></label>
-    <p class="fine">Your approval is locked to exactly this data. If anything changes afterwards, generating the PDF is refused.</p>
+    <p class="fine">Your approval is locked to exactly this data: if anything changes afterwards, generating the PDF
+      is refused. FormPilot never submits anything; the signed form is filed by a person.</p>
     <p class="err" id="apErr" role="alert"></p>
     <div class="dlg-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button>
       <button class="btn primary" value="ok">Approve</button></div>
@@ -100,7 +120,9 @@
   <form method="dialog" id="uploadForm">
     <h3>Add a case</h3>
     <label class="field">Intake workbook (.xlsx)<input id="upIntake" type="file" accept=".xlsx" required></label>
-    <label class="field">Evidence files (.yaml, optional)<input id="upEvidence" type="file" accept=".yaml,.yml" multiple></label>
+    <label class="field">Supporting documents (PDF, optional)<input id="upEvidence" type="file" accept=".pdf,.yaml,.yml" multiple>
+      <span class="fine">e.g. the permanent resident card or a marriage certificate. Values are extracted and checked
+        against the workbook.</span></label>
     <label class="field">Name (optional)<input id="upTitle" maxlength="80" placeholder="e.g. Client 0142"></label>
     <p class="fine">Files stay on this computer. Macro-enabled workbooks and formulas are rejected.</p>
     <p class="err" id="upErr" role="alert"></p>

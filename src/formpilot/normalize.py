@@ -19,6 +19,7 @@ from formpilot.models import (
     Conflict,
     ConflictingValue,
     EvidenceDocumentInfo,
+    ExtractionNote,
     FieldValue,
     Scalar,
     SourceReference,
@@ -27,6 +28,9 @@ from formpilot.models import (
 INTAKE_CONFIDENCE = Confidence(value=None, method="not_scored", reason="Source is manually structured (intake workbook)")
 EVIDENCE_CONFIDENCE = Confidence(value=None, method="not_scored",
                                  reason="Evidence metadata was manually seeded; no extraction engine scored it")
+EXTRACTED_CONFIDENCE = Confidence(value=None, method="extraction_engine",
+                                  reason="Read from the document's text layer at its printed label (no OCR, no "
+                                  "probabilistic score); still to be checked by a person")
 
 
 def _digits(v: Scalar) -> str:
@@ -63,8 +67,10 @@ TARGET_RESOLVERS: dict[str, Callable[[str, dict[str, FieldValue]], str]] = {
 
 
 def evidence_ref(ev: EvidenceValue) -> SourceReference:
+    extracted = ev.method == "pdf_text"
     return SourceReference(kind="evidence", document=ev.filename, doc_id=ev.doc_id, page=ev.page,
-                           location=ev.location, label=f"{ev.doc_type}: {ev.key}", reliability="document_seeded")
+                           location=ev.location, label=f"{ev.doc_type}: {ev.key}", bbox=ev.bbox,
+                           reliability="document_extracted" if extracted else "document_seeded")
 
 
 def build_profile(intake: IntakeData, evidence: EvidenceSet, specs: dict[str, KeySpec]) -> ClientProfile:
@@ -99,7 +105,7 @@ def build_profile(intake: IntakeData, evidence: EvidenceSet, specs: dict[str, Ke
             else:
                 fv.sources = [ref]
             fv.value = ev.value
-            fv.confidence = EVIDENCE_CONFIDENCE
+            fv.confidence = EXTRACTED_CONFIDENCE if ev.method == "pdf_text" else EVIDENCE_CONFIDENCE
             continue
         if comparable(target, fv.value) == comparable(target, ev.value):
             fv.corroborated_by.append(ref)
@@ -112,8 +118,12 @@ def build_profile(intake: IntakeData, evidence: EvidenceSet, specs: dict[str, Ke
 
     _add_derived_values(values)
     docs = [EvidenceDocumentInfo(id=d.id, filename=d.filename, type=d.type, fictional=d.fictional,
-                                 description=d.description, source_file=src) for d, src in evidence.documents]
-    return ClientProfile(values=values, documents=docs)
+                                 description=d.description, source_file=src,
+                                 extraction="pdf_text" if evidence.methods.get(d.id) == "pdf_text" else "manually_seeded",
+                                 pages=evidence.pages.get(d.id)) for d, src in evidence.documents]
+    notes = [ExtractionNote(doc_id=n.doc_id, document=n.filename, message=n.message, action=n.action)
+             for n in evidence.notes]
+    return ClientProfile(values=values, documents=docs, extraction_notes=notes)
 
 
 def _sixteenth_birthday(dob: dt.date) -> dt.date:

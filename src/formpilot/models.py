@@ -37,9 +37,11 @@ class SourceReference(Frozen):
     doc_id: str | None = None
     page: int | None = None
     location: str | None = None
+    # Box on the page the value was read from (PDF points, bottom-left origin); set for extracted values.
+    bbox: list[float] | None = None
     # Reliability of the *source*, which is a different thing from extraction confidence,
     # validation status, or human verification.
-    reliability: Literal["client_reported", "document_seeded", "approved_rule"]
+    reliability: Literal["client_reported", "document_seeded", "document_extracted", "approved_rule"]
 
     @property
     def ref(self) -> str:
@@ -92,11 +94,23 @@ class EvidenceDocumentInfo(Frozen):
     fictional: bool
     description: str | None = None
     source_file: str
+    extraction: Literal["manually_seeded", "pdf_text"] = "manually_seeded"
+    pages: int | None = None
+
+
+class ExtractionNote(Frozen):
+    """Something extraction could not do (no text layer, unknown document, missing label). Never a value."""
+
+    doc_id: str
+    document: str
+    message: str
+    action: str
 
 
 class ClientProfile(Strict):
     values: dict[str, FieldValue]
     documents: list[EvidenceDocumentInfo] = Field(default_factory=list)
+    extraction_notes: list[ExtractionNote] = Field(default_factory=list)
 
     def get(self, key: str) -> FieldValue | None:
         return self.values.get(key)

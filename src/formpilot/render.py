@@ -46,6 +46,11 @@ def pdftoppm_path() -> str | None:
 _PDFIUM_LOCK = threading.Lock()
 
 
+def pdfium_lock() -> threading.Lock:
+    """The process-wide lock every PDFium call must hold (rendering and text extraction alike)."""
+    return _PDFIUM_LOCK
+
+
 def render_pdfium(path: Path) -> list[Gray]:
     with _PDFIUM_LOCK:
         return _render_pdfium(path)

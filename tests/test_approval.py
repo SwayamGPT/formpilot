@@ -94,8 +94,8 @@ def test_tampered_intake_cell_invalidates(examples: Path, out: Path) -> None:
 def test_added_or_renamed_evidence_file_invalidates(examples: Path, out: Path) -> None:
     ev = evidence(examples, "exemplar")
     appr = approved(workbook(examples), ev, out)
-    f = next(ev.glob("*.yaml"))
-    f.rename(ev / "renamed.yaml")
+    f = next(ev.glob("*.pdf"))
+    f.rename(ev / "renamed.pdf")
     assert _fill_fails(appr, out).message == "evidence_sha256 mismatch"
 
 

@@ -48,4 +48,5 @@ def test_blank_intake_value_filled_from_evidence_keeps_both_refs(root: Path, exa
     coa = p.get("class_of_admission")
     assert coa is not None and coa.value == "IR1"
     assert [s.kind for s in coa.sources] == ["evidence", "intake"]
-    assert coa.confidence.method == "not_scored"
+    assert coa.sources[0].reliability == "document_extracted" and coa.sources[0].bbox is not None
+    assert coa.confidence.method == "extraction_engine"  # read from the PDF, still not a probability

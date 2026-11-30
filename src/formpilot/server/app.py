@@ -32,7 +32,7 @@ from formpilot.server.workspace import DEMO_SET, SCENARIOS, Workspace
 STATIC = Path(__file__).parent / "static"
 
 STAGE_LABELS = {
-    "load_intake": "Load intake workbook", "load_evidence": "Load evidence", "normalize": "Normalize & reconcile",
+    "load_intake": "Load intake workbook", "load_evidence": "Extract from documents", "normalize": "Normalize & reconcile",
     "map_fields": "Map to form fields", "validate": "Validate (5 rule families)", "coverage": "Coverage check",
     "gate": "Review gate", "package_hash": "Seal review package", "publish_review": "Publish review report",
     "check_approval": "Check approval", "rehash_inputs": "Re-hash inputs vs approval",

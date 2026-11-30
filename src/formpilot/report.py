@@ -117,10 +117,37 @@ def _evidence_trace(pkg: ReviewPackage, sensitive: frozenset[str], show_pii: boo
                          r.state not in {ProvenanceState.NOT_APPLICABLE}]
                 rows.append({"key": key, "value": _show(value, key in sensitive, show_pii),
                              "location": f"p.{ref.page} · {ref.location or ''}", "intake_ref": intake_ref or "—",
-                             "status": status, "destinations": sorted(set(dests))})
+                             "status": status, "destinations": sorted(set(dests)), "ref": ref.ref,
+                             "page": ref.page, "bbox": ref.bbox,
+                             "snippet": snippet_name(doc.id, key) if ref.bbox else None})
+        notes = [{"message": n.message, "action": n.action} for n in profile.extraction_notes if n.doc_id == doc.id]
         out.append({"id": doc.id, "filename": doc.filename, "type": doc.type.replace("_", " "),
-                    "description": doc.description, "rows": rows})
+                    "description": doc.description, "extraction": doc.extraction, "pages": doc.pages,
+                    "rows": rows, "notes": notes})
     return out
+
+
+def snippet_name(doc_id: str, key: str) -> str:
+    return f"evidence/{doc_id}-{key}.png"
+
+
+def ui_views(pkg: ReviewPackage, inventory: Inventory, sensitive: frozenset[str],
+             show_pii: bool = False) -> tuple[dict[str, Any], dict[str, Any]]:
+    """What the dashboard shows, masked exactly like the report: (fields view, extraction view)."""
+    rows = [_row(r, sensitive, show_pii, inventory) for r in pkg.body.records]
+    keep = ("id", "part", "form_item", "label", "kind", "value", "masked", "state", "chip", "status", "reason",
+            "derivation", "refs", "sources", "pdf_field")
+    fields = {
+        "package_id": pkg.package_id,
+        "filled": [{k: r[k] for k in keep} for r in rows if r["state"] not in {"missing", "conflict", "not_applicable",
+                                                                               "human_required"}
+                   and r["value"] not in (None, "", "No", "Off", "unchecked")],
+        "missing": [{k: r[k] for k in keep} for r in rows if r["state"] in {"missing", "conflict"}],
+        "for_a_person": [{k: r[k] for k in keep} for r in rows if r["state"] == "human_required"],
+        "coverage": {"total": pkg.body.coverage.total_discovered, **pkg.body.coverage.counts},
+    }
+    extraction = {"package_id": pkg.package_id, "documents": _evidence_trace(pkg, sensitive, show_pii)}
+    return fields, extraction
 
 
 def render_report(pkg: ReviewPackage, *, stage: str, inventory: Inventory, page_count: int, show_pii: bool,

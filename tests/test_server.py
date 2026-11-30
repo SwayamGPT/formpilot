@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -206,3 +207,33 @@ def test_client_disconnect_noise_is_filtered_but_other_errors_are_not() -> None:
     assert f.filter(record(RuntimeError("real problem")))
     assert f.filter(record(None))
     assert sys.exc_info() == (None, None, None)
+
+
+def test_upload_with_documents_extracts_cites_and_masks(client: TestClient) -> None:
+    docs = ROOT / "examples" / "documents"
+    files = [("intake", ("name_change.xlsx", (ROOT / "examples" / "intake_name_change.xlsx").read_bytes())),
+             ("evidence", ("card.pdf", (docs / "permanent_resident_card.pdf").read_bytes())),
+             ("evidence", ("marriage.pdf", (docs / "marriage_certificate.pdf").read_bytes()))]
+    cid = client.post("/api/cases", files=files, data={"title": "With documents"}).json()["case"]
+    case = wait(client, settled([cid]))[cid]
+    assert case["state"] == "READY_FOR_REVIEW"  # the marriage certificate answers the name-change warning
+    assert case["stages"]["load_evidence"]["extracted"] == 10
+    x = client.get(f"/files/{case['review_dir']}/extraction.json").json()
+    card = x["documents"][0]
+    assert card["extraction"] == "pdf_text" and all(r["ref"] == "DOC-001 p.1" for r in card["rows"])
+    a_number = next(r for r in card["rows"] if r["key"] == "a_number")
+    assert a_number["value"].startswith("•") and a_number["status"] == "matches intake"
+    assert client.get(f"/files/{case['review_dir']}/{a_number['snippet']}").headers["content-type"] == "image/png"
+    f = client.get(f"/files/{case['review_dir']}/fields.json").json()
+    row = next(r for r in f["filled"] if r["label"] == "A-Number")
+    assert row["masked"] and "000123456" not in json.dumps(f)  # masked exactly like the report
+    assert {"Client!B2", "DOC-001 p.1"} <= set(row["refs"])
+    assert f["coverage"]["total"] == 195 and f["missing"] == []
+
+
+def test_upload_refuses_disguised_documents(client: TestClient) -> None:
+    files = [("intake", ("ok.xlsx", workbook_bytes())), ("evidence", ("card.pdf", b"MZ\x90\x00not a pdf"))]
+    r = client.post("/api/cases", files=files)
+    assert r.status_code == 409 and r.json()["code"] == "INPUT_REJECTED"
+    files = [("intake", ("ok.xlsx", workbook_bytes())), ("evidence", ("run.exe", b"%PDF-1.7"))]
+    assert client.post("/api/cases", files=files).json()["code"] == "INPUT_REJECTED"

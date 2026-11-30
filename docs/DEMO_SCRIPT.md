@@ -17,6 +17,7 @@ correct before releasing it.
 |---|---|---|
 | 0:00 | Point at the welcome screen | "Official USCIS I-90, edition 01/20/25. Four steps: read, check, a person approves, generate and verify. Everything runs on this laptop; no LLM sees client data." |
 | 0:20 | Click **Load demo cases** | "Three fictional clients just landed in a watched inbox. Nobody clicks 'process': each case is picked up and checked on its own." |
+| 0:25 | Point at step 1's document list, click a thumbnail | "These values were extracted from the client's PR card PDF. Each one shows exactly where it was read, and whether it agrees with the intake." |
 | 0:30 | Watch steps 1 and 2 fill in | "It reads the workbook, cross-checks it against the client's documents, maps it to the official form and runs five families of rules." |
 | 1:00 | Point at the case list | "One is ready for approval, two need fixes. The software decides what a person even gets asked about." |
 | 1:10 | Select **Validation errors** | "Every problem names the exact cell and what to do: a 5-digit A-Number, a birth date in the future." |
@@ -28,14 +29,14 @@ correct before releasing it.
 | 4:00 | Click **Try to tamper with the intake** | "Now someone edits one cell after approval: weight 140 → 145. Watch step 4." |
 | 4:10 | Point at the red step 4 | "Refused: the intake changed after approval, so nothing was generated. That's the control working." |
 | 4:30 | Open **Technical stages** (optional) | "For the engineers: the 17 stages behind those four steps, each with its timing and result." |
-| 4:45 | Drag an `.xlsx` onto the page (optional) | "Same for any new file: drop it in, and the pipeline takes it from there." |
+| 4:45 | Drag `intake_name_change.xlsx` with both PDFs from `examples/documents/` onto the page (optional) | "A new client with a card and a marriage certificate: both are read, the name change is backed by a document, and the case is ready." |
 
 ## Likely questions
 
 - **Where's the AI?** In the Claude Agent Skill (`.claude/skills/uscis-i90-fill`), which orchestrates and explains
   in chat. The pipeline itself is deterministic, so every decision is reproducible and auditable.
-- **Is the evidence OCR'd?** No. Evidence is seeded metadata; extraction is a deliberate seam for later. The review
-  report says so.
+- **Is the evidence OCR'd?** No OCR. FormPilot reads the text layer of a PDF and finds each value at its printed
+  label, with page and box; a scanned image becomes a warning for a person, never a guessed value.
 - **Why two renderers?** A value in the PDF dictionary isn't proof that a person will see it. Each renderer
   independently confirms the filled regions changed and nothing else on the page did.
 - **What if Poppler is missing?** Generate PDF is disabled up front and step 4 says why; nothing half-runs.

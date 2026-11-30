@@ -170,6 +170,13 @@ class Workspace:
                                  "rejected)")
         if len(intake) > MAX_UPLOAD_BYTES or any(len(b) > MAX_UPLOAD_BYTES for _, b in evidence):
             raise FormPilotError("INPUT_TOO_LARGE", f"each file must be under {MAX_UPLOAD_BYTES} bytes")
+        for name, data in evidence:
+            suffix = Path(name).suffix.lower()
+            if suffix not in {".pdf", ".yaml", ".yml"}:
+                raise FormPilotError("INPUT_REJECTED", f"supporting document {name!r} must be a PDF (or .yaml "
+                                     "metadata)")
+            if suffix == ".pdf" and not data[:1024].lstrip().startswith(b"%PDF-"):
+                raise FormPilotError("INPUT_REJECTED", f"{name!r} is not a PDF file")
         cid = self.unique_id(slugify(title or Path(intake_name).stem))
         target = self.inbox / cid
         target.mkdir()
@@ -177,9 +184,8 @@ class Workspace:
         if evidence:
             (target / "evidence").mkdir()
             for i, (name, data) in enumerate(evidence, start=1):
-                if not name.lower().endswith((".yaml", ".yml")):
-                    raise FormPilotError("INPUT_REJECTED", f"evidence file {name!r} must be .yaml")
-                (target / "evidence" / f"{i:02d}-{slugify(Path(name).stem)}.yaml").write_bytes(data)
+                ext = ".pdf" if name.lower().endswith(".pdf") else ".yaml"
+                (target / "evidence" / f"{i:02d}-{slugify(Path(name).stem)}{ext}").write_bytes(data)
         with self.lock:
             self.cases[cid] = Case(id=cid, title=title or Path(intake_name).stem)
             self.cases[cid].touch()

@@ -23,8 +23,9 @@ from formpilot.pdf_utils import FillInfo, fill_pdf, pdf_values, resolve_checkbox
 from formpilot.progress import Progress, noop, stage
 from formpilot.publish import Bundle, verify_bundle, write_failure
 from formpilot.render import POPPLER_HELP, Renderer, available_renderers, render_pdfium, to_png
-from formpilot.report import render_report
+from formpilot.report import render_report, ui_views
 from formpilot.review_package import build_package, resolve
+from formpilot.snippets import render_snippet
 from formpilot.verify_pdf import verify
 
 
@@ -76,9 +77,25 @@ def _publish_review(pkg: ReviewPackage, root: Path, out_root: Path, edition_id: 
             to_png(img, b.path(f"pages/page-{i}.png"))
         b.write_text("report.html", render_report(pkg, stage="review", inventory=r.inventory, page_count=len(pages),
                                                   show_pii=show_pii, sensitive=r.schema.sensitive_keys()))
+        _write_ui_views(pkg, b, r.inventory, r.schema.sensitive_keys(), show_pii)
         path = b.commit({"package_id": pkg.package_id, "package_sha256": pkg.package_sha256,
                          "gate": pkg.body.gate.state.value, "contains_unredacted_pii": show_pii})
     return path
+
+
+def _write_ui_views(pkg: ReviewPackage, b: Bundle, inventory: Any, sensitive: frozenset[str], show_pii: bool) -> None:
+    """fields.json and extraction.json for the dashboard, plus an image snippet of every extracted value."""
+    fields, extraction = ui_views(pkg, inventory, sensitive, show_pii)
+    b.write_json("fields.json", fields)
+    b.write_json("extraction.json", extraction)
+    ev_dir = Path(pkg.locator.evidence_dir) if pkg.locator.evidence_dir else None
+    if ev_dir is None:
+        return
+    for doc in extraction["documents"]:
+        for row in doc["rows"]:
+            if row["snippet"] and row["bbox"]:
+                render_snippet(ev_dir / doc["filename"], row["page"], row["bbox"], b.path(row["snippet"]),
+                               redact=row["key"] in sensitive and not show_pii)
 
 
 def approve(review_json: Path, approved_by: str, *, ack_warnings: bool = False, force: bool = False) -> Path:
