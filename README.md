@@ -211,3 +211,7 @@ CI (`.github/workflows/tests.yml`) runs all of the above on Python 3.12 and 3.13
 
 OCR of scanned documents (extraction reads text PDFs only), other intake formats, other
 forms, authenticated reviewers or server-held signing keys. The architecture leaves a seam for each.
+
+## License
+
+Copyright (c) Swayam Gupta. Source-available and free to use for any purpose. You may change your own copy and send pull requests, but you may not copy the code into another project or use it to build a clone. See [LICENSE](LICENSE) for the full terms.

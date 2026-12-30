@@ -7,7 +7,7 @@ name = "formpilot"
 version = "0.1.0"
 description = "Evidence-grounded form automation demo: fills a USCIS I-90-shaped form from an intake workbook with per-field provenance, validation and a hash-bound human approval gate."
 readme = "README.md"
-license = { text = "MIT" }
+license = { file = "LICENSE" }
 requires-python = ">=3.12"
 dependencies = [
   "pypdf>=6.0,<7",
